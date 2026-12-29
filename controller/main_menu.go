@@ -88,7 +88,7 @@ func (m *MainMenu) Setup() {
 		// The buttons are inside the control panel, below its icons
 		rows := 8.0
 		side := math.Min(ControlPanelSX, m.w*0.35)
-		top := 15 + IconS + LargeIconS
+		top := 15 + IconS*2 + LargeIconS
 		u = math.Min(u, math.Min(side*0.88/menuWidth, (m.h*0.95-top)/menuHeight(rows)))
 		m.menu = &gui.Panel{X: (side - u*menuWidth) / 2, Y: top, SX: u * menuWidth, SY: u * menuHeight(rows), Style: gui.PanelStyleTransparent}
 		m.pageX = side + m.u*2
