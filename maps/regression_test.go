@@ -172,3 +172,79 @@ func TestNewMapConfigs(t *testing.T) {
 		}
 	}
 }
+
+// exchangeTasks returns the combined trips and the number of tasks not combined.
+func exchangeTasks(h *social.Household) ([]*economy.ExchangeTask, int) {
+	var trips []*economy.ExchangeTask
+	var rest = 0
+	for _, task := range h.Tasks {
+		if et, ok := task.(*economy.ExchangeTask); ok {
+			trips = append(trips, et)
+		} else {
+			rest++
+		}
+	}
+	return trips, rest
+}
+
+func buyVegetables(town *social.Town, quantity uint16) *economy.BuyTask {
+	return &economy.BuyTask{
+		Exchange:        town.Marketplace,
+		HouseholdWallet: town.Townhall.Household,
+		Goods:           artifacts.Artifacts{A: artifacts.GetArtifact("vegetable"), Quantity: quantity}.Wrap(),
+		MaxPrice:        10000,
+	}
+}
+
+func TestGoToMarketOnFootWithoutUsableDock(t *testing.T) {
+	m := smallMap()
+	town := playerTown(m)
+	h := town.Townhall.Household
+	// The plans have a dock, but there is none on the map
+	deck := &building.PlanUnits{Extension: &building.BuildingExtension{T: building.Deck}}
+	h.Building.Plan.BaseShape[0][0] = deck
+	town.Marketplace.Building.Plan.BaseShape[0][0] = deck
+	boat := &vehicles.Vehicle{T: vehicles.Boat, Traveller: &navigation.Traveller{}}
+	h.Vehicles = []*vehicles.Vehicle{boat}
+	h.Tasks = []economy.Task{buyVegetables(town, 1)}
+	if !social.BuildingsConnectedWithWater(h.Building, town.Marketplace.Building, m) {
+		t.Fatal("the boat should be considered")
+	}
+	social.CombineExchangeTasks(h, town.Marketplace, m)
+	trips, rest := exchangeTasks(h)
+	if len(trips) != 1 || rest != 0 {
+		t.Fatalf("expected 1 trip, got %d and %d other tasks", len(trips), rest)
+	}
+	if trips[0].Vehicle != nil || trips[0].HomeD == nil {
+		t.Error("the trip should start on foot")
+	}
+	if md := trips[0].MarketD.(*navigation.BuildingDestination); md.ET != building.NonExtension {
+		t.Error("the trip should not go to the dock")
+	}
+	if boat.InUse {
+		t.Error("the boat is not used")
+	}
+}
+
+func TestPlannedTripsAreKept(t *testing.T) {
+	m := smallMap()
+	town := playerTown(m)
+	h := town.Townhall.Household
+	home := m.GetField(h.Building.X, h.Building.Y)
+	// Only the parked cart has a place to start from
+	for _, xy := range h.Building.GetBuildingXYs(true) {
+		m.GetField(xy[0], xy[1]).Building = navigation.FieldBuildingObjects{}
+	}
+	cart := &vehicles.Vehicle{T: vehicles.Cart, Traveller: &navigation.Traveller{}, Parking: home}
+	h.Vehicles = []*vehicles.Vehicle{cart}
+	other := &economy.GoHomeTask{}
+	h.Tasks = []economy.Task{buyVegetables(town, 50), buyVegetables(town, 1), other}
+	social.CombineExchangeTasks(h, town.Marketplace, m)
+	trips, rest := exchangeTasks(h)
+	if len(trips) != 1 || rest != 2 {
+		t.Fatalf("expected 1 trip and 2 other tasks, got %d and %d", len(trips), rest)
+	}
+	if trips[0].Vehicle != cart || !cart.InUse {
+		t.Error("the cart should be used for the planned trip")
+	}
+}

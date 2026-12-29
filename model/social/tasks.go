@@ -57,7 +57,7 @@ func CombineExchangeTasks(h Home, mp *Marketplace, m navigation.IMap) {
 	var batchStart = true
 
 	var tasks []economy.Task = make([]economy.Task, 0, len(h.GetTasks()))
-	for _, ot := range h.GetTasks() {
+	for i, ot := range h.GetTasks() {
 		if batchStart {
 			vehicle = h.AllocateVehicle(waterOk)
 			if vehicle != nil {
@@ -83,12 +83,20 @@ func CombineExchangeTasks(h Home, mp *Marketplace, m navigation.IMap) {
 			} else if vehicle != nil && vehicle.Parking != nil {
 				hf = vehicle.Parking
 			}
-			if hf == nil {
-				// No field to start from, try again later
-				if vehicle != nil {
-					vehicle.SetInUse(false)
+			if hf == nil && vehicle != nil {
+				// The vehicle can not be reached (e.g. no usable dock), go on foot
+				vehicle.SetInUse(false)
+				vehicle = nil
+				buildingExtension = building.NonExtension
+				maxVolume = ExchangeTaskMaxVolumePedestrian
+				if f := h.RandomField(m, navigation.Field.BuildingNonExtension); f != nil {
+					hf = f
 				}
-				return
+			}
+			if hf == nil {
+				// No field to start from, keep the remaining tasks for later
+				tasks = append(tasks, h.GetTasks()[i:]...)
+				break
 			}
 			et = &economy.ExchangeTask{
 				HomeD:           hf,
