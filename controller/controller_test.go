@@ -360,3 +360,39 @@ func TestStressMonkey(t *testing.T) {
 		})
 	}
 }
+
+// The buttons at the top need a map, clicking on them used to crash the main menu.
+func TestTopButtonsAfterQuit(t *testing.T) {
+	c := newTestGame(t)
+	if len(c.ControlPanel.topPanel.Buttons) == 0 {
+		t.Fatal("the game should have buttons")
+	}
+	buttons := append([]gui.Button{}, c.ControlPanel.topPanel.Buttons...)
+	c.QuitGame()
+	for _, b := range buttons {
+		s, ok := b.(*gui.SimpleButton)
+		if !ok {
+			continue
+		}
+		c.X, c.Y = s.X+s.SX/2, s.Y+s.SY/2
+		c.MouseButtonCallback(nil, glfw.MouseButton1, glfw.Press, 0)
+	}
+	if !c.ControlPanel.IsDynamicPanelType("LibraryController") {
+		t.Error("the main menu should stay open")
+	}
+}
+
+func TestFailedLoadReturnsToMainMenu(t *testing.T) {
+	c := newTestController()
+	c.ShowLibraryController()
+	// This is what the load button does
+	c.Load("missing.mdvl")
+	CPActionCancel(c)
+	waitForMap(t, c)
+	if !c.ControlPanel.IsDynamicPanelType("LibraryController") {
+		t.Error("the main menu should be open")
+	}
+	if c.ControlPanel.SelectedHelperPanel.IsEmpty() {
+		t.Error("the error should be shown")
+	}
+}

@@ -491,6 +491,8 @@ func (c *Controller) QuitGame() {
 	saved := c.Save("latest_autosave.mdvl")
 	if saved {
 		c.Map = nil
+		// These buttons only work if there is a map
+		c.ControlPanel.topPanel.Clear()
 	}
 	c.ShowLibraryController()
 	if !saved {
@@ -545,6 +547,10 @@ func (c *Controller) ApplyPendingMap() {
 	}
 	if result.err != nil {
 		log.Printf("Loading failed: %v", result.err)
+		if c.Map == nil {
+			// The load button closed the main menu
+			c.ShowLibraryController()
+		}
 		c.ControlPanel.SelectedHelperMessage("Could not load the game")
 		return
 	}
