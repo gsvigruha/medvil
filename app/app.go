@@ -5,6 +5,7 @@ package app
 import (
 	"github.com/tfriedel6/canvas"
 	"log"
+	"math"
 	"medvil/controller"
 	"medvil/view"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"time"
 )
 
+// FrameRenderTimeNs is the time between two steps of the game.
 var FrameRenderTimeNs int64 = 25000000
 
 func init() {
@@ -28,6 +30,8 @@ type App struct {
 	Canvas     *canvas.Canvas
 	Controller *controller.Controller
 	ic         *view.ImageCache
+	lastStep   time.Time
+	lastFrame  time.Time
 }
 
 // New opens the window with the main menu. It has to be called on the main thread.
@@ -44,18 +48,30 @@ func New(title string) (*App, error) {
 	return &App{Window: wnd, Canvas: cv, Controller: c, ic: ic}, nil
 }
 
-// Frame renders one frame and advances the game.
+// Frame renders one frame and advances the game. While the map is scrolling, frames
+// are rendered as fast as the screen refreshes, so there can be more than one between
+// two steps of the game.
 func (a *App) Frame() {
 	c, cv := a.Controller, a.Canvas
 	c.ApplyPendingMap()
 	if c.Map != nil {
 		start := time.Now()
+		a.moveCamera(start)
 		c.MapLock.Lock()
 		view.Render(a.ic, cv, *c.Map, c)
 		c.MapLock.Unlock()
 
 		c.Refresh()
 		a.ic.Clean()
+
+		if c.Scrolling() && !a.stepDue(start) {
+			if c.RenderCnt == 0 {
+				// The control panel is redrawn once per step
+				c.RenderCnt = 1
+			}
+			return
+		}
+		a.lastStep = start
 
 		if !c.Paused {
 			for i := 0; i < c.TimeSpeed; i++ {
@@ -71,7 +87,7 @@ func (a *App) Frame() {
 			log.Printf("Cycle took %s (fps %v)", elapsed, a.Window.FPS())
 			log.Printf("%v", c.Map.Calendar)
 		}
-		if elapsed.Nanoseconds() < FrameRenderTimeNs {
+		if !c.Scrolling() && elapsed.Nanoseconds() < FrameRenderTimeNs {
 			time.Sleep(time.Duration(FrameRenderTimeNs-elapsed.Nanoseconds()) * time.Nanosecond)
 		}
 	} else {
@@ -81,6 +97,22 @@ func (a *App) Frame() {
 		c.ControlPanel.Render(cv, c)
 	}
 	c.RenderTick()
+}
+
+// moveCamera scrolls one tile in every step of the game.
+func (a *App) moveCamera(now time.Time) {
+	step := 1.0
+	if FrameRenderTimeNs > 0 {
+		step = math.Min(float64(now.Sub(a.lastFrame).Nanoseconds())/float64(FrameRenderTimeNs), 1.0)
+	}
+	a.lastFrame = now
+	a.Controller.MoveCamera(step)
+}
+
+// stepDue returns true if it is time for the next step of the game. The frames are
+// not exactly in sync with the steps, so a step can be slightly early.
+func (a *App) stepDue(now time.Time) bool {
+	return now.Sub(a.lastStep).Nanoseconds() >= FrameRenderTimeNs*9/10
 }
 
 // Run runs the game until the window is closed.

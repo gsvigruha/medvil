@@ -30,7 +30,6 @@ func (tc *TravellerImageCache) RenderTravellerOnBuffer(t *navigation.Traveller, 
 		cv.ClearRect(0, 0, float64(w), float64(h))
 		DrawTraveller(cv, t, float64(w/2), float64(h*3/4), f, c)
 		tc.entries[key] = &CacheEntry{
-			offscreen:   offscreen,
 			cv:          cv,
 			createdTime: time.Now().UnixNano(),
 		}

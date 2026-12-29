@@ -396,3 +396,32 @@ func TestFailedLoadReturnsToMainMenu(t *testing.T) {
 		t.Error("the error should be shown")
 	}
 }
+
+func TestCameraGlidesToWholeTiles(t *testing.T) {
+	for perspective := uint8(0); perspective < 4; perspective++ {
+		for _, d := range [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, -1}} {
+			jump := &Controller{CenterX: 50, CenterY: 50, Perspective: perspective}
+			jump.MoveCenter(d[0], d[1])
+
+			c := &Controller{CenterX: 50, CenterY: 50, Perspective: perspective}
+			c.MoveCamera(1)
+			if c.CenterX != 50 || c.CenterY != 50 || c.Scrolling() {
+				t.Fatal("the camera should not move without a key")
+			}
+			c.DX, c.DY = d[0], d[1]
+			c.MoveCamera(0.4)
+			if x, y := c.CameraOffset(); c.CenterX != 50 || c.CenterY != 50 || x != float64(d[0])*0.4 || y != float64(d[1])*0.4 {
+				t.Errorf("wrong position after 0.4 tile: %d %d %v %v", c.CenterX, c.CenterY, x, y)
+			}
+			// The key is released, the camera finishes the tile
+			c.DX, c.DY = 0, 0
+			for i := 0; i < 5; i++ {
+				c.MoveCamera(0.4)
+			}
+			x, y := c.CameraOffset()
+			if c.CenterX != jump.CenterX || c.CenterY != jump.CenterY || x != 0 || y != 0 || c.Scrolling() {
+				t.Errorf("the camera should stop at %d %d: %d %d %v %v", jump.CenterX, jump.CenterY, c.CenterX, c.CenterY, x, y)
+			}
+		}
+	}
+}

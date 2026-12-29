@@ -38,6 +38,7 @@ type ControlPanel struct {
 	buildingsLabel      *gui.TextLabel
 	timeButton          *ControlPanelButton
 	suggestion          *gui.Suggestion
+	suggestionCache     *gui.SuggestionCache
 	popup               *gui.Panel
 	splash              *Splash
 	C                   *Controller
@@ -221,6 +222,7 @@ func (p *ControlPanel) SetupDims(width, height int) {
 
 func (p *ControlPanel) Setup(c *Controller, ctx *goglbackend.GLContext) {
 	p.C = c
+	p.suggestionCache = &gui.SuggestionCache{Ctx: ctx}
 
 	p.topPanel = &gui.Panel{X: 0, Y: 0, SX: ControlPanelSX, SY: ControlPanelSY}
 	p.HelperPanel = &gui.Panel{X: 0, Y: ControlPanelSY * 0.95, SX: ControlPanelSX, SY: ControlPanelSY * 0.05}
@@ -366,7 +368,7 @@ func (p *ControlPanel) Render(cv *canvas.Canvas, c *Controller) {
 	}
 	cv.DrawImage(p.buffer, 0, 0, ControlPanelSX, ControlPanelSY)
 	if p.suggestion != nil && p.C.ViewSettings.ShowSuggestions {
-		p.suggestion.Render(cv, LargeIconS, LargeIconD)
+		p.suggestionCache.Render(cv, p.suggestion, LargeIconS, LargeIconD)
 	}
 	if p.splash != nil {
 		p.splash.Render(cv)
