@@ -6,8 +6,6 @@ import (
 	"path/filepath"
 )
 
-var ButtonColorHighlight = color.RGBA{R: 192, G: 224, B: 255, A: 192}
-
 type Button interface {
 	Click()
 	Render(cv *canvas.Canvas)
@@ -48,7 +46,8 @@ func (b ButtonGUI) Render(cv *canvas.Canvas) {
 		cv.FillRect(b.X, b.Y, b.SX, b.SY)
 	}
 	if b.Hoover && b.Enabled() {
-		cv.SetStrokeStyle("#DDD")
+		cv.SetStrokeStyle(borderColorHighlight)
+		cv.SetLineWidth(2)
 		cv.StrokeRect(b.X-1, b.Y-1, b.SX+2, b.SY+2)
 	}
 }
@@ -68,9 +67,9 @@ type SimpleButton struct {
 }
 
 func (b SimpleButton) Render(cv *canvas.Canvas) {
-	if b.Highlight != nil && b.Highlight() {
-		cv.SetFillStyle(ButtonColorHighlight)
-		cv.FillRect(b.X, b.Y, b.SX, b.SY)
+	// Small buttons like plus and minus have no slots
+	if b.Highlight != nil && b.SX > FontSize*1.5 {
+		DrawSlotIf(cv, b.ButtonGUI, b.Highlight())
 	}
 	b.ButtonGUI.Render(cv)
 }
@@ -87,7 +86,7 @@ type ImageButton struct {
 
 func (b *ImageButton) Render(cv *canvas.Canvas) {
 	if b.Style == ImageLabelStyleHighlight {
-		cv.SetFillStyle(color.RGBA{R: 224, G: 240, B: 255, A: 240})
+		cv.SetFillStyle(ColorParchment)
 		cv.FillRect(b.X, b.Y, b.SX, b.SY)
 	}
 	b.ButtonGUI.Render(cv)

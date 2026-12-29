@@ -20,7 +20,7 @@ var ArtifactOrder = []*artifacts.Artifact{
 
 func ConstructionToControlPanel(cp *ControlPanel, c *building.Construction) {
 	p := &gui.Panel{X: 0, Y: ControlPanelDynamicPanelTop, SX: ControlPanelSX, SY: HouseholdControllerSY}
-	p.AddTextLabel("Construction", 24, ControlPanelSY*0.15)
+	p.AddHeading("Construction", 24, ControlPanelSY*0.15, ControlPanelSX-24)
 	top := ConstructionControllerTop * ControlPanelSY
 	p.AddScaleLabel("tasks/building", 24, top, IconS, IconS, 4, float64(c.Progress)/float64(c.MaxProgress), false,
 		func(scaleStr string) {

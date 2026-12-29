@@ -93,7 +93,7 @@ type ImageLabel struct {
 
 func (l *ImageLabel) Render(cv *canvas.Canvas) {
 	if l.Style == ImageLabelStyleHighlight {
-		cv.SetFillStyle(color.RGBA{R: 224, G: 240, B: 255, A: 240})
+		cv.SetFillStyle(ColorParchment)
 		cv.FillRect(l.X, l.Y, l.SX, l.SY)
 	}
 	cv.DrawImage(filepath.FromSlash("icon/gui/"+l.Icon+".png"), l.X, l.Y, l.SX, l.SY)
@@ -127,7 +127,7 @@ type DoubleImageLabel struct {
 
 func (l *DoubleImageLabel) Render(cv *canvas.Canvas) {
 	if l.Style == ImageLabelStyleHighlight {
-		cv.SetFillStyle(color.RGBA{R: 224, G: 240, B: 255, A: 240})
+		cv.SetFillStyle(ColorParchment)
 		cv.FillRect(l.X, l.Y, l.SX, l.SY)
 	}
 	cv.DrawImage(filepath.FromSlash("icon/gui/"+l.Icon+".png"), l.X, l.Y, l.SX, l.SY)

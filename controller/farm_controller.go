@@ -34,7 +34,7 @@ func FarmToControlPanel(cp *ControlPanel, farm *social.Farm) {
 	fc := &FarmController{householdPanel: hp, farmPanel: fp, farm: farm, UseType: economy.FarmFieldUseTypeBarren, cp: cp}
 
 	hcy := HouseholdControllerGUIBottomY * ControlPanelSY
-	fp.AddTextLabel("Allocate farm land", 24, hcy-IconS/4.0)
+	fp.AddHeading("Allocate farm land", 24, hcy-IconS/4.0, ControlPanelSX-24)
 	fp.AddButton(&LandUseButton{
 		b:       gui.ButtonGUI{Icon: "artifacts/vegetable", X: float64(24 + IconW*0), Y: hcy, SX: IconS, SY: IconS},
 		luc:     fc,
@@ -65,35 +65,35 @@ func FarmToControlPanel(cp *ControlPanel, farm *social.Farm) {
 	})
 
 	fp.AddButton(&LandUseButton{
-		b:       gui.ButtonGUI{Icon: "artifacts/grain", X: float64(24 + IconW*0), Y: hcy + float64(IconH), SX: IconS, SY: IconS},
+		b:       gui.ButtonGUI{Icon: "artifacts/grain", X: float64(24 + IconW*0), Y: hcy + float64(IconW), SX: IconS, SY: IconS},
 		luc:     fc,
 		useType: economy.FarmFieldUseTypeWheat,
 		cp:      cp,
 		msg:     "Grow grain to make flour",
 	})
 	fp.AddButton(&LandUseButton{
-		b:       gui.ButtonGUI{Icon: "artifacts/reed", X: float64(24 + IconW*1), Y: hcy + float64(IconH), SX: IconS, SY: IconS},
+		b:       gui.ButtonGUI{Icon: "artifacts/reed", X: float64(24 + IconW*1), Y: hcy + float64(IconW), SX: IconS, SY: IconS},
 		luc:     fc,
 		useType: economy.FarmFieldUseTypeReed,
 		cp:      cp,
 		msg:     "Grow reed for paper and thatching",
 	})
 	fp.AddButton(&LandUseButton{
-		b:       gui.ButtonGUI{Icon: "artifacts/herb", X: float64(24 + IconW*2), Y: hcy + float64(IconH), SX: IconS, SY: IconS},
+		b:       gui.ButtonGUI{Icon: "artifacts/herb", X: float64(24 + IconW*2), Y: hcy + float64(IconW), SX: IconS, SY: IconS},
 		luc:     fc,
 		useType: economy.FarmFieldUseTypeHerb,
 		cp:      cp,
 		msg:     "Grow herbs to make medicine",
 	})
 	fp.AddButton(&LandUseButton{
-		b:       gui.ButtonGUI{Icon: "clear_land", X: float64(24 + IconW*0), Y: hcy + float64(IconH*2), SX: IconS, SY: IconS},
+		b:       gui.ButtonGUI{Icon: "clear_land", X: float64(24 + IconW*0), Y: hcy + float64(IconW*2), SX: IconS, SY: IconS},
 		luc:     fc,
 		useType: economy.FarmFieldUseTypeBarren,
 		cp:      cp,
 		msg:     "Clear land from trees to build buildings",
 	})
 	fp.AddButton(&LandUseButton{
-		b:       gui.ButtonGUI{Icon: "cancel", X: float64(24 + IconW*1), Y: hcy + float64(IconH*2), SX: IconS, SY: IconS},
+		b:       gui.ButtonGUI{Icon: "cancel", X: float64(24 + IconW*1), Y: hcy + float64(IconW*2), SX: IconS, SY: IconS},
 		luc:     fc,
 		useType: FarmFieldUseTypeDisallocate,
 		cp:      cp,
@@ -102,7 +102,7 @@ func FarmToControlPanel(cp *ControlPanel, farm *social.Farm) {
 	fc.RefreshLandUseButtons()
 
 	fp.AddButton(&gui.SimpleButton{
-		ButtonGUI: gui.ButtonGUI{Icon: "tasks/calculate", X: 24 + IconS + gui.FontSize*10 + LargeIconD, Y: hcy - gui.FontSize/2.0, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+		ButtonGUI: gui.ButtonGUI{Icon: "tasks/calculate", X: 24 + IconS + gui.FontSize*10 + LargeIconW, Y: hcy - gui.FontSize/2.0, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 			cp.HelperMessage("Optimize land based on profit using paper.", true)
 		}},
 		Highlight: func() bool { return farm.AutoSwitch },

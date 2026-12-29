@@ -3,8 +3,13 @@ package gui
 import (
 	"github.com/tfriedel6/canvas"
 	"image/color"
+	"math"
 	"path/filepath"
 )
+
+// Size of the wood texture
+const woodSX = 640.0
+const woodSY = 213.0
 
 const PanelStyleWood = 0
 const PanelStyleDark = 1
@@ -25,8 +30,18 @@ type Panel struct {
 
 func (p *Panel) Render(cv *canvas.Canvas) {
 	if p.Style == PanelStyleWood {
-		cv.SetFillStyle(filepath.FromSlash("texture/wood.png"))
-		cv.FillRect(p.X, p.Y, p.SX, p.SY)
+		wood := filepath.FromSlash("texture/wood.png")
+		if p.SX > woodSX {
+			// Stretch the image, otherwise its edge is visible on the panel
+			sy := math.Round(woodSY * p.SX / woodSX)
+			for y := 0.0; y < p.SY; y += sy {
+				h := math.Min(sy, p.SY-y)
+				cv.DrawImage(wood, 0, 0, woodSX, woodSY*h/sy, p.X, p.Y+y, p.SX, h)
+			}
+		} else {
+			cv.SetFillStyle(wood)
+			cv.FillRect(p.X, p.Y, p.SX, p.SY)
+		}
 	} else if p.Style == PanelStyleDark {
 		cv.SetFillStyle(color.RGBA{R: 16, G: 10, B: 4, A: 228})
 		cv.FillRect(p.X, p.Y, p.SX, p.SY)

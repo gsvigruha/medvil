@@ -478,7 +478,7 @@ func TestMainMenuFitsInWindow(t *testing.T) {
 			m := c.ControlPanel.dynamicPanel.(*MainMenu)
 			if inGame {
 				side := math.Min(ControlPanelSX, float64(c.W)*0.35)
-				if m.menu.X < 0 || m.menu.X+m.menu.SX > side || m.menu.Y < 15+IconS+LargeIconS || m.menu.Y+m.menu.SY > float64(c.H)*0.96 {
+				if m.menu.X < 0 || m.menu.X+m.menu.SX > side || m.menu.Y < firstRowTop()+LargeIconS || m.menu.Y+m.menu.SY > float64(c.H)*0.96 {
 					t.Errorf("the buttons are outside of the control panel in %v: %v %v %v %v", size, m.menu.X, m.menu.Y, m.menu.SX, m.menu.SY)
 				}
 				if m.pagePanel().X < side {

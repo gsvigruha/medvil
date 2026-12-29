@@ -47,7 +47,7 @@ func MoneyToControlPanel(cp *ControlPanel, p *gui.Panel, srcWallet economy.Walle
 	p.AddTextLabel(strconv.Itoa(int(targetWallet.GetMoney())), x+gui.FontSize+4, y)
 	if srcWallet != nil {
 		p.AddButton(&MoneyControllerButton{
-			b: gui.ButtonGUI{Icon: "plus", X: x + gui.FontSize*4, Y: y - gui.FontSize*0.8, SX: gui.FontSize, SY: gui.FontSize, OnHoover: func() {
+			b: gui.ButtonGUI{Icon: "plus", X: x + gui.FontSize*4.5, Y: y - gui.FontSize*0.8, SX: gui.FontSize, SY: gui.FontSize, OnHoover: func() {
 				cp.HelperMessage("Send money from the townhall", true)
 			}},
 			sourceWallet: srcWallet,

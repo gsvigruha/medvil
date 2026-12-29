@@ -2,7 +2,7 @@ package controller
 
 import (
 	"github.com/tfriedel6/canvas"
-	"image/color"
+	"math"
 	"medvil/model/building"
 	"medvil/model/economy"
 	"medvil/model/materials"
@@ -215,10 +215,11 @@ func (b FloorButton) Click() {
 }
 
 func (b FloorButton) Render(cv *canvas.Canvas) {
+	selected := !(b.bc.UnitM != b.m || (!b.bc.del && b.del))
+	gui.DrawSlotIf(cv, *b.b, selected)
 	b.b.Render(cv)
-	if b.bc.UnitM != b.m || (!b.bc.del && b.del) {
-		cv.SetFillStyle(color.RGBA{R: 0, G: 0, B: 0, A: 128})
-		cv.FillRect(b.b.X, b.b.Y, LargeIconS, LargeIconS)
+	if !selected {
+		gui.DimSlot(cv, *b.b)
 	}
 }
 
@@ -249,10 +250,11 @@ func (b RoofButton) Click() {
 }
 
 func (b RoofButton) Render(cv *canvas.Canvas) {
+	selected := !(b.bc.RoofM != b.m || (!b.bc.del && b.del))
+	gui.DrawSlotIf(cv, *b.b, selected)
 	b.b.Render(cv)
-	if b.bc.RoofM != b.m || (!b.bc.del && b.del) {
-		cv.SetFillStyle(color.RGBA{R: 0, G: 0, B: 0, A: 128})
-		cv.FillRect(b.b.X, b.b.Y, LargeIconS, LargeIconS)
+	if !selected {
+		gui.DimSlot(cv, *b.b)
 	}
 }
 
@@ -320,10 +322,11 @@ func (b ExtensionButton) Click() {
 }
 
 func (b ExtensionButton) Render(cv *canvas.Canvas) {
+	selected := !(b.bc.ExtensionT == nil || b.bc.ExtensionT != b.t || (!b.bc.del && b.del))
+	gui.DrawSlotIf(cv, *b.b, selected)
 	b.b.Render(cv)
-	if b.bc.ExtensionT == nil || b.bc.ExtensionT != b.t || (!b.bc.del && b.del) {
-		cv.SetFillStyle(color.RGBA{R: 0, G: 0, B: 0, A: 128})
-		cv.FillRect(b.b.X, b.b.Y, LargeIconS, LargeIconS)
+	if !selected {
+		gui.DimSlot(cv, *b.b)
 	}
 }
 
@@ -372,7 +375,7 @@ func (bc *BuildingsController) GetHelperSuggestions() *gui.Suggestion {
 		return &gui.Suggestion{
 			Message: ("Design your " + name + ". First pick wall material\nand click to build units. Afterwards pick\n" +
 				"a roof material and add a roof. Alternatively,\nclick the numbers to use default plans."),
-			Icon: name, X: LargeIconD*2 + 24, Y: BuildingButtonPanelTop*ControlPanelSY + float64(LargeIconD)*2,
+			Icon: name, X: LargeIconW*2 + 24, Y: BuildingButtonPanelTop*ControlPanelSY + float64(LargeIconD)*2,
 		}
 	}
 	if bc.Plan.IsComplete() && bc.Plan.BuildingType == building.BuildingTypeWorkshop && len(bc.Plan.GetExtensions()) == 0 {
@@ -380,32 +383,32 @@ func (bc *BuildingsController) GetHelperSuggestions() *gui.Suggestion {
 			return &gui.Suggestion{
 				Message: ("Pick building extensions like workshop, water wheel or a forge,\nthen click on the building plan to add them.\n" +
 					"Each extension lets your workshop to perform a few different tasks."),
-				Icon: "building/workshop", X: LargeIconD*5 + 24, Y: BuildingButtonPanelTop*ControlPanelSY + float64(LargeIconD)*3.5,
+				Icon: "building/workshop", X: LargeIconW*5 + 24, Y: BuildingButtonPanelTop*ControlPanelSY + float64(LargeIconD)*3.5,
 			}
 		} else if bc.ExtensionT == building.WaterMillWheel {
 			return &gui.Suggestion{
 				Message: "Waterwheels are needed to mill grain or paper, or saw wood.\nThe building needs to be adjacent to water.",
-				Icon:    "building/water_mill_wheel", X: LargeIconD*5 + 24, Y: BuildingButtonPanelTop*ControlPanelSY + float64(LargeIconD)*3.5,
+				Icon:    "building/water_mill_wheel", X: LargeIconW*5 + 24, Y: BuildingButtonPanelTop*ControlPanelSY + float64(LargeIconD)*3.5,
 			}
 		} else if bc.ExtensionT == building.Forge {
 			return &gui.Suggestion{
 				Message: "Forges let you work metals such as iron or gold, or create tools and weapons.",
-				Icon:    "building/forge", X: LargeIconD*5 + 24, Y: BuildingButtonPanelTop*ControlPanelSY + float64(LargeIconD)*3.5,
+				Icon:    "building/forge", X: LargeIconW*5 + 24, Y: BuildingButtonPanelTop*ControlPanelSY + float64(LargeIconD)*3.5,
 			}
 		} else if bc.ExtensionT == building.Kiln {
 			return &gui.Suggestion{
 				Message: "Kilns are needed to burn clay to produce bricks, tiles or pots.",
-				Icon:    "building/kiln", X: LargeIconD*5 + 24, Y: BuildingButtonPanelTop*ControlPanelSY + float64(LargeIconD)*3.5,
+				Icon:    "building/kiln", X: LargeIconW*5 + 24, Y: BuildingButtonPanelTop*ControlPanelSY + float64(LargeIconD)*3.5,
 			}
 		} else if bc.ExtensionT == building.Cooker {
 			return &gui.Suggestion{
 				Message: "Cookers are used to bake bread, brew beer or make medicine.",
-				Icon:    "building/cooker", X: LargeIconD*5 + 24, Y: BuildingButtonPanelTop*ControlPanelSY + float64(LargeIconD)*3.5,
+				Icon:    "building/cooker", X: LargeIconW*5 + 24, Y: BuildingButtonPanelTop*ControlPanelSY + float64(LargeIconD)*3.5,
 			}
 		} else if bc.ExtensionT == building.Workshop {
 			return &gui.Suggestion{
 				Message: "Workshop tools let you transform raw materials like logs or stones to\nbuilding materials, or to make textiles from wool.\nThey are also needed for butcher shops.",
-				Icon:    "building/workshop", X: LargeIconD*5 + 24, Y: BuildingButtonPanelTop*ControlPanelSY + float64(LargeIconD)*3.5,
+				Icon:    "building/workshop", X: LargeIconW*5 + 24, Y: BuildingButtonPanelTop*ControlPanelSY + float64(LargeIconD)*3.5,
 			}
 		}
 	}
@@ -541,18 +544,18 @@ func (bc *BuildingsController) GenerateButtons() {
 	for i, plan := range building.DefaultPlans(bc.bt) {
 		planName := plan.Name
 		bc.p.AddButton(&DefaultPlanButton{
-			b: &gui.ButtonGUI{Icon: "blueprint", X: float64(i)*LargeIconD + 24, Y: defaultPlanTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+			b: &gui.ButtonGUI{Icon: "blueprint", X: float64(i)*LargeIconW + 24, Y: defaultPlanTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 				bc.cp.HelperMessage("Pick default plan: "+planName, true)
 			}},
 			p:  plan.P,
 			bc: bc,
 		})
-		bc.p.AddImageLabel(strconv.Itoa(i+1), float64(i)*LargeIconD+24, defaultPlanTop, LargeIconS, LargeIconS, gui.ImageLabelStyleRegular)
+		bc.p.AddImageLabel(strconv.Itoa(i+1), float64(i)*LargeIconW+24, defaultPlanTop, LargeIconS, LargeIconS, gui.ImageLabelStyleRegular)
 	}
 
 	roofPanelTop := BuildingButtonPanelTop*ControlPanelSY + float64(LargeIconD)
 	bc.p.AddButton(&RoofButton{
-		b: &gui.ButtonGUI{Icon: "demolish", X: float64(LargeIconD)*4 + 24, Y: roofPanelTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+		b: &gui.ButtonGUI{Icon: "demolish", X: float64(LargeIconW)*4 + 24, Y: roofPanelTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 			bc.cp.HelperMessage("Remove roof or wall", true)
 		}},
 		del: true,
@@ -560,7 +563,7 @@ func (bc *BuildingsController) GenerateButtons() {
 	})
 	for i, m := range building.RoofMaterials(bc.bt) {
 		bc.p.AddButton(&RoofButton{
-			b: &gui.ButtonGUI{Icon: "building/" + m.Name, X: float64(i)*LargeIconD + 24, Y: roofPanelTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+			b: &gui.ButtonGUI{Icon: "building/" + m.Name, X: float64(i)*LargeIconW + 24, Y: roofPanelTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 				bc.cp.HelperMessage("Select roof material", true)
 			}},
 			m:  m,
@@ -571,7 +574,7 @@ func (bc *BuildingsController) GenerateButtons() {
 	floorsPanelTop := BuildingButtonPanelTop*ControlPanelSY + float64(LargeIconD*2)
 	for i, m := range building.FloorMaterials(bc.bt) {
 		bc.p.AddButton(&FloorButton{
-			b: &gui.ButtonGUI{Icon: "building/" + m.Name, X: float64(i)*LargeIconD + 24, Y: floorsPanelTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+			b: &gui.ButtonGUI{Icon: "building/" + m.Name, X: float64(i)*LargeIconW + 24, Y: floorsPanelTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 				bc.cp.HelperMessage("Select wall material", true)
 			}},
 			m:  m,
@@ -584,7 +587,7 @@ func (bc *BuildingsController) GenerateButtons() {
 		msg1 := e.Description
 		msg2 := e.Description + "\nNeeded for " + multilineJoin(economy.GetManufactureNamesForET(e), ", ", ",\n", 3) + "."
 		bc.p.AddButton(&ExtensionButton{
-			b: &gui.ButtonGUI{Icon: "building/" + e.Name, X: float64(i)*LargeIconD + 24, Y: extensionPanelTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+			b: &gui.ButtonGUI{Icon: "building/" + e.Name, X: float64(i)*LargeIconW + 24, Y: extensionPanelTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 				bc.cp.MultilineHelperMessage(msg2, true)
 			}, Disabled: func() bool {
 				return len(bc.Plan.GetExtensions()) > 0
@@ -596,14 +599,14 @@ func (bc *BuildingsController) GenerateButtons() {
 	}
 
 	bc.p.AddButton(&RotationButton{
-		b: &gui.ButtonGUI{Icon: "building/rotate_" + strconv.Itoa(int(bc.Direction)), X: LargeIconD*5 + 24, Y: roofPanelTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+		b: &gui.ButtonGUI{Icon: "building/rotate_" + strconv.Itoa(int(bc.Direction)), X: LargeIconW*5 + 24, Y: roofPanelTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 			bc.cp.HelperMessage("Rotate building plan", true)
 		}},
 		bc: bc,
 	})
 
 	for i, ext := range bc.Plan.GetExtensions() {
-		bc.p.AddImageLabel("building/"+ext.T.Name, float64(i)*LargeIconD+24, extensionPanelTop+float64(LargeIconD*2), LargeIconS, LargeIconS, gui.ImageLabelStyleRegular)
+		bc.p.AddImageLabel("building/"+ext.T.Name, float64(i)*LargeIconW+24, extensionPanelTop+float64(LargeIconD*2), LargeIconS, LargeIconS, gui.ImageLabelStyleRegular)
 	}
 
 	m := building.BuildingBaseMaxSize
@@ -653,8 +656,8 @@ func (bc *BuildingsController) GenerateButtons() {
 func CreateBuildingsController(cp *ControlPanel, bt building.BuildingType) *BuildingsController {
 	p := &gui.Panel{
 		X:           0,
-		Y:           ControlPanelDynamicPanelTop * ControlPanelSY,
-		SX:          ControlPanelSX - LargeIconD*2,
+		Y:           math.Max(ControlPanelDynamicPanelTop*ControlPanelSY, secondRowTop()-2),
+		SX:          ControlPanelSX,
 		SY:          ControlPanelDynamicPanelSY * ControlPanelSY,
 		SingleClick: true,
 	}
@@ -694,22 +697,22 @@ func HelperMessageForBuildingType(bt building.BuildingType) string {
 }
 
 func (bc *BuildingsController) GenerateBuildingTypebuttons() {
-	iconTop := 15 + IconS + LargeIconD
+	iconTop := secondRowTop()
 	if bc.cp.C.ActiveSupplier != nil && bc.cp.C.ActiveSupplier.BuildHousesEnabled() {
 		bc.p.AddButton(&gui.SimpleButton{
-			ButtonGUI: gui.ButtonGUI{Icon: "farm", X: float64(24 + LargeIconD*0), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+			ButtonGUI: gui.ButtonGUI{Icon: "farm", X: float64(24 + LargeIconW*0), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 				bc.cp.HelperMessage(HelperMessageForBuildingType(building.BuildingTypeFarm), true)
 			}},
 			Highlight: func() bool { return bc.cp.IsBuildingTypeOf(building.BuildingTypeFarm) },
 			ClickImpl: func() { SetupBuildingsController(bc.cp, building.BuildingTypeFarm) }})
 		bc.p.AddButton(&gui.SimpleButton{
-			ButtonGUI: gui.ButtonGUI{Icon: "mine", X: float64(24 + LargeIconD*1), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+			ButtonGUI: gui.ButtonGUI{Icon: "mine", X: float64(24 + LargeIconW*1), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 				bc.cp.HelperMessage(HelperMessageForBuildingType(building.BuildingTypeMine), true)
 			}},
 			Highlight: func() bool { return bc.cp.IsBuildingTypeOf(building.BuildingTypeMine) },
 			ClickImpl: func() { SetupBuildingsController(bc.cp, building.BuildingTypeMine) }})
 		bc.p.AddButton(&gui.SimpleButton{
-			ButtonGUI: gui.ButtonGUI{Icon: "workshop", X: float64(24 + LargeIconD*2), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+			ButtonGUI: gui.ButtonGUI{Icon: "workshop", X: float64(24 + LargeIconW*2), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 				bc.cp.HelperMessage(HelperMessageForBuildingType(building.BuildingTypeWorkshop), true)
 			}, Disabled: func() bool {
 				return !bc.cp.C.ActiveSupplier.HasHousehold(building.BuildingTypeFarm)
@@ -717,7 +720,7 @@ func (bc *BuildingsController) GenerateBuildingTypebuttons() {
 			Highlight: func() bool { return bc.cp.IsBuildingTypeOf(building.BuildingTypeWorkshop) },
 			ClickImpl: func() { SetupBuildingsController(bc.cp, building.BuildingTypeWorkshop) }})
 		bc.p.AddButton(&gui.SimpleButton{
-			ButtonGUI: gui.ButtonGUI{Icon: "factory", X: float64(24 + LargeIconD*3), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+			ButtonGUI: gui.ButtonGUI{Icon: "factory", X: float64(24 + LargeIconW*3), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 				bc.cp.HelperMessage(HelperMessageForBuildingType(building.BuildingTypeFactory), true)
 			}, Disabled: func() bool {
 				return !bc.cp.C.ActiveSupplier.HasHousehold(building.BuildingTypeWorkshop)
@@ -725,7 +728,7 @@ func (bc *BuildingsController) GenerateBuildingTypebuttons() {
 			Highlight: func() bool { return bc.cp.IsBuildingTypeOf(building.BuildingTypeFactory) },
 			ClickImpl: func() { SetupBuildingsController(bc.cp, building.BuildingTypeFactory) }})
 		bc.p.AddButton(&gui.SimpleButton{
-			ButtonGUI: gui.ButtonGUI{Icon: "tower", X: float64(24 + LargeIconD*4), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+			ButtonGUI: gui.ButtonGUI{Icon: "tower", X: float64(24 + LargeIconW*4), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 				bc.cp.HelperMessage(HelperMessageForBuildingType(building.BuildingTypeTower), true)
 			}, Disabled: func() bool {
 				return !bc.cp.C.ActiveSupplier.HasHousehold(building.BuildingTypeWorkshop)
@@ -735,7 +738,7 @@ func (bc *BuildingsController) GenerateBuildingTypebuttons() {
 	}
 	if bc.cp.C.ActiveSupplier != nil {
 		bc.p.AddButton(&gui.SimpleButton{
-			ButtonGUI: gui.ButtonGUI{Icon: "townhall", X: float64(24 + LargeIconD*5), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+			ButtonGUI: gui.ButtonGUI{Icon: "townhall", X: float64(24 + LargeIconW*5), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 				bc.cp.HelperMessage(HelperMessageForBuildingType(building.BuildingTypeTownhall), true)
 			}, Disabled: func() bool {
 				return !bc.cp.C.ActiveSupplier.HasHousehold(building.BuildingTypeWorkshop)
@@ -745,7 +748,7 @@ func (bc *BuildingsController) GenerateBuildingTypebuttons() {
 	}
 	if bc.cp.C.ActiveSupplier != nil && bc.cp.C.ActiveSupplier.BuildMarketplaceEnabled() {
 		bc.p.AddButton(&gui.SimpleButton{
-			ButtonGUI: gui.ButtonGUI{Icon: "market", X: float64(24 + LargeIconD*6), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+			ButtonGUI: gui.ButtonGUI{Icon: "market", X: float64(24 + LargeIconW*6), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 				bc.cp.HelperMessage(HelperMessageForBuildingType(building.BuildingTypeMarket), true)
 			}},
 			Highlight: func() bool { return bc.cp.IsBuildingTypeOf(building.BuildingTypeMarket) },

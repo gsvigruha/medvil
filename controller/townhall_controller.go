@@ -3,6 +3,7 @@ package controller
 import (
 	"fmt"
 	"github.com/tfriedel6/canvas"
+	"math"
 	"medvil/model/artifacts"
 	"medvil/model/building"
 	"medvil/model/economy"
@@ -31,10 +32,7 @@ func (b *TownhallControllerButton) Click() {
 }
 
 func (b *TownhallControllerButton) Render(cv *canvas.Canvas) {
-	if b.tc.subPanel == b.subPanel {
-		cv.SetFillStyle(gui.ButtonColorHighlight)
-		cv.FillRect(b.b.X, b.b.Y, b.b.SX, b.b.SY)
-	}
+	gui.DrawSlotIf(cv, b.b, b.tc.subPanel == b.subPanel)
 	b.b.Render(cv)
 }
 
@@ -69,7 +67,7 @@ type TownhallController struct {
 }
 
 func TownhallToControlPanel(cp *ControlPanel, th *social.Townhall) {
-	top := 15 + IconS + LargeIconD
+	top := secondRowTop()
 	topPanel := &gui.Panel{X: 0, Y: ControlPanelDynamicPanelTop, SX: ControlPanelSX, SY: HouseholdControllerSY}
 	hp := &gui.Panel{X: 0, Y: ControlPanelDynamicPanelTop, SX: ControlPanelSX, SY: HouseholdControllerSY}
 	mp := &gui.Panel{X: 0, Y: ControlPanelDynamicPanelTop, SX: ControlPanelSX, SY: HouseholdControllerSY}
@@ -80,24 +78,24 @@ func TownhallToControlPanel(cp *ControlPanel, th *social.Townhall) {
 	tc := &TownhallController{cp: cp, th: th, topPanel: topPanel, householdPanel: hp, taxPanel: mp, storagePanel: sp, traderPanel: tp, expeditionPanel: ep}
 	tc.buttons = []*TownhallControllerButton{
 		&TownhallControllerButton{
-			tc: tc, subPanel: hp, b: gui.ButtonGUI{Icon: "town", X: float64(24 + LargeIconD*0), Y: top, SX: LargeIconS, SY: LargeIconS},
+			tc: tc, subPanel: hp, b: gui.ButtonGUI{Icon: "town", X: float64(24 + LargeIconW*0), Y: top, SX: LargeIconS, SY: LargeIconS},
 			helperMsg: "View status",
 		},
 		&TownhallControllerButton{
-			tc: tc, subPanel: mp, b: gui.ButtonGUI{Icon: "taxes", X: float64(24 + LargeIconD*1), Y: top, SX: LargeIconS, SY: LargeIconS},
+			tc: tc, subPanel: mp, b: gui.ButtonGUI{Icon: "taxes", X: float64(24 + LargeIconW*1), Y: top, SX: LargeIconS, SY: LargeIconS},
 			helperMsg: "Adjust taxes and switch on/off activities",
 		},
 		&TownhallControllerButton{
-			tc: tc, subPanel: sp, b: gui.ButtonGUI{Icon: "barrel", X: float64(24 + LargeIconD*2), Y: top, SX: LargeIconS, SY: LargeIconS},
+			tc: tc, subPanel: sp, b: gui.ButtonGUI{Icon: "barrel", X: float64(24 + LargeIconW*2), Y: top, SX: LargeIconS, SY: LargeIconS},
 			helperMsg: "Store or offload goods",
 		},
 		&TownhallControllerButton{
-			tc: tc, subPanel: tp, b: gui.ButtonGUI{Icon: "trader", X: float64(24 + LargeIconD*3), Y: top, SX: LargeIconS, SY: LargeIconS,
+			tc: tc, subPanel: tp, b: gui.ButtonGUI{Icon: "trader", X: float64(24 + LargeIconW*3), Y: top, SX: LargeIconS, SY: LargeIconS,
 				Disabled: func() bool { return !cp.C.ActiveSupplier.HasHousehold(building.BuildingTypeFactory) }},
 			helperMsg: "Create traders to trade goods with other towns",
 		},
 		&TownhallControllerButton{
-			tc: tc, subPanel: ep, b: gui.ButtonGUI{Icon: "expedition", X: float64(24 + LargeIconD*4), Y: top, SX: LargeIconS, SY: LargeIconS,
+			tc: tc, subPanel: ep, b: gui.ButtonGUI{Icon: "expedition", X: float64(24 + LargeIconW*4), Y: top, SX: LargeIconS, SY: LargeIconS,
 				Disabled: func() bool { return !cp.C.ActiveSupplier.HasHousehold(building.BuildingTypeFactory) }},
 			helperMsg: "Start expeditions to found new towns",
 		},
@@ -115,17 +113,17 @@ func RefreshSubPanels(tc *TownhallController) {
 	town := th.Household.Town
 	tp := tc.taxPanel
 	sp := tc.storagePanel
-	tp.AddLargeTextLabel("Finances", 24, 15+IconS+LargeIconD*3)
-	top := 15 + IconS + LargeIconD*3
+	tp.AddHeading("Finances", 24, firstRowTop()+LargeIconD*3, ControlPanelSX-24)
+	top := firstRowTop() + LargeIconD*3
 
 	HouseholdToControlPanel(tc.cp, tc.householdPanel, th.Household, "townhall")
 
 	tpw := (ControlPanelSX - 30) / 2
 	s := IconS / 2
 	h := float64(LargeIconD / 3)
-	// The numbers use the space between the icons
 	tw := 25 + LargeIconS
-	nw := tpw - LargeIconS - 3
+	// The buttons are next to the longest text, and not next to the icon of the other column
+	nw := math.Min(tpw-LargeIconS-3, gui.FontSize*8.5)
 
 	tp.AddLabel(&gui.ImageLabel{Icon: "farm", X: 24, Y: top + h*2, SX: LargeIconS, SY: LargeIconS, Style: gui.ImageLabelStyleRegular, OnHoover: func() {
 		tc.cp.HelperMessage("Set annual tax rates and subsidies for farms", false)
@@ -163,62 +161,63 @@ func RefreshSubPanels(tc *TownhallController) {
 	tp.AddPanel(gui.CreateNumberPaneFromVal(tw+tpw, top+h*9, nw, s, 0, 1000, 50, "subsidy %v", true, &th.Household.Town.Transfers.Tower.Threshold).P)
 	//tp.AddPanel(gui.CreateNumberPaneFromVal(tw+tpw, top+h*9, nw, s, 0, 90, 10, "market %v%%", true, &th.Household.Town.Transfers.MarketFundingRate).P)
 
-	tp.AddLargeTextLabel("Activities", 24, top+LargeIconD*4+s)
-	tp.AddImageLabel("infra/cobble_road", 24, top+LargeIconD*5, LargeIconS, LargeIconS, gui.ImageLabelStyleRegular)
+	activitiesTop := top - LargeIconD*0.4
+	tp.AddHeading("Activities", 24, top+LargeIconD*4+s, ControlPanelSX-24)
+	tp.AddImageLabel("infra/cobble_road", 24, activitiesTop+LargeIconD*5, LargeIconS, LargeIconS, gui.ImageLabelStyleRegular)
 	tp.AddButton(&gui.SimpleButton{
-		ButtonGUI: gui.ButtonGUI{Icon: "tasks/repair", X: 24 + LargeIconD, Y: top + LargeIconD*5, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+		ButtonGUI: gui.ButtonGUI{Icon: "tasks/repair", X: 24 + LargeIconW, Y: activitiesTop + LargeIconD*5, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 			tc.cp.HelperMessage("Start or stop repairing roads", true)
 		}},
 		Highlight: func() bool { return town.Settings.RoadRepairs },
 		ClickImpl: func() {
 			town.Settings.RoadRepairs = !town.Settings.RoadRepairs
 		}})
-	tp.AddTextLabel("Repair "+strconv.Itoa(len(town.Roads))+" roads", 24+LargeIconD*2, top+LargeIconD*5+LargeIconD/2)
+	tp.AddTextLabel("Repair "+strconv.Itoa(len(town.Roads))+" roads", 24+LargeIconW*2, activitiesTop+LargeIconD*5+LargeIconD/2)
 
-	tp.AddImageLabel("infra/wall_small", 24, top+LargeIconD*6, LargeIconS, LargeIconS, gui.ImageLabelStyleRegular)
+	tp.AddImageLabel("infra/wall_small", 24, activitiesTop+LargeIconD*6, LargeIconS, LargeIconS, gui.ImageLabelStyleRegular)
 	tp.AddButton(&gui.SimpleButton{
-		ButtonGUI: gui.ButtonGUI{Icon: "tasks/repair", X: 24 + LargeIconD, Y: top + LargeIconD*6, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+		ButtonGUI: gui.ButtonGUI{Icon: "tasks/repair", X: 24 + LargeIconW, Y: activitiesTop + LargeIconD*6, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 			tc.cp.HelperMessage("Start or stop repairing walls", true)
 		}},
 		Highlight: func() bool { return town.Settings.WallRepairs },
 		ClickImpl: func() {
 			town.Settings.WallRepairs = !town.Settings.WallRepairs
 		}})
-	tp.AddTextLabel("Repair "+strconv.Itoa(len(town.Walls))+" walls", 24+LargeIconD*2, top+LargeIconD*6+LargeIconD/2)
+	tp.AddTextLabel("Repair "+strconv.Itoa(len(town.Walls))+" walls", 24+LargeIconW*2, activitiesTop+LargeIconD*6+LargeIconD/2)
 
-	tp.AddImageLabel("market", 24, top+LargeIconD*7, LargeIconS, LargeIconS, gui.ImageLabelStyleRegular)
+	tp.AddImageLabel("market", 24, activitiesTop+LargeIconD*7, LargeIconS, LargeIconS, gui.ImageLabelStyleRegular)
 	tp.AddButton(&gui.SimpleButton{
-		ButtonGUI: gui.ButtonGUI{Icon: "trader", X: 24 + LargeIconD, Y: top + LargeIconD*7, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+		ButtonGUI: gui.ButtonGUI{Icon: "trader", X: 24 + LargeIconW, Y: activitiesTop + LargeIconD*7, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 			tc.cp.HelperMessage("Enable or disable trading with this city", true)
 		}},
 		Highlight: func() bool { return town.Settings.Trading },
 		ClickImpl: func() {
 			town.Settings.Trading = !town.Settings.Trading
 		}})
-	tp.AddTextLabel("This city has "+strconv.Itoa(len(town.Townhall.Traders))+" traders", 24+LargeIconD*2, top+LargeIconD*7+LargeIconD/2)
+	tp.AddTextLabel("This city has "+strconv.Itoa(len(town.Townhall.Traders))+" traders", 24+LargeIconW*2, activitiesTop+LargeIconD*7+LargeIconD/2)
 
 	tp.AddButton(&gui.SimpleButton{
-		ButtonGUI: gui.ButtonGUI{Icon: "barrel", X: 24 + LargeIconD, Y: top + LargeIconD*8, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+		ButtonGUI: gui.ButtonGUI{Icon: "barrel", X: 24 + LargeIconW, Y: activitiesTop + LargeIconD*8, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 			tc.cp.HelperMessage("Start or stop collecting nearby abandoned items", true)
 		}},
 		Highlight: func() bool { return town.Settings.ArtifactCollection },
 		ClickImpl: func() {
 			town.Settings.ArtifactCollection = !town.Settings.ArtifactCollection
 		}})
-	tp.AddTextLabel("Storage is "+strconv.Itoa(int(th.Household.Resources.UsedVolumeCapacity()*100.0))+"% full", 24+LargeIconD*2, top+LargeIconD*8+LargeIconD/2)
+	tp.AddTextLabel("Storage is "+strconv.Itoa(int(th.Household.Resources.UsedVolumeCapacity()*100.0))+"% full", 24+LargeIconW*2, activitiesTop+LargeIconD*8+LargeIconD/2)
 
 	tp.AddButton(&gui.SimpleButton{
-		ButtonGUI: gui.ButtonGUI{Icon: "coin", X: 24 + LargeIconD, Y: top + LargeIconD*9, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+		ButtonGUI: gui.ButtonGUI{Icon: "coin", X: 24 + LargeIconW, Y: activitiesTop + LargeIconD*9, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 			tc.cp.HelperMessage("Start or stop minting gold coins", true)
 		}},
 		Highlight: func() bool { return town.Settings.Coinage },
 		ClickImpl: func() {
 			town.Settings.Coinage = !town.Settings.Coinage
 		}})
-	tp.AddTextLabel(""+strconv.Itoa(int(town.Stats.Global.Money))+" coins in circulation", 24+LargeIconD*2, top+LargeIconD*9+LargeIconD/2)
+	tp.AddTextLabel(""+strconv.Itoa(int(town.Stats.Global.Money))+" coins in circulation", 24+LargeIconW*2, activitiesTop+LargeIconD*9+LargeIconD/2)
 
 	tp.AddButton(&gui.SimpleButton{
-		ButtonGUI: gui.ButtonGUI{Icon: "town", X: 24 + LargeIconD, Y: top + LargeIconD*10, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+		ButtonGUI: gui.ButtonGUI{Icon: "town", X: 24 + LargeIconW, Y: activitiesTop + LargeIconD*10, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 			tc.cp.HelperMessage("Start or stop relying on supplies", true)
 		}},
 		Highlight: func() bool { return town.Settings.UseSupplier },
@@ -226,9 +225,9 @@ func RefreshSubPanels(tc *TownhallController) {
 			town.Settings.UseSupplier = !town.Settings.UseSupplier
 		}})
 	if town.Supplier != nil {
-		tp.AddTextLabel(town.Supplier.GetName()+" supplies "+town.GetName(), 24+LargeIconD*2, top+LargeIconD*10+LargeIconD/2)
+		tp.AddTextLabel(town.Supplier.GetName()+" supplies "+town.GetName(), 24+LargeIconW*2, activitiesTop+LargeIconD*10+LargeIconD/2)
 	} else {
-		tp.AddTextLabel("No supplier", 24+LargeIconD*2, top+LargeIconD*10+LargeIconD/2)
+		tp.AddTextLabel("No supplier", 24+LargeIconW*2, activitiesTop+LargeIconD*10+LargeIconD/2)
 	}
 
 	if tc.cp.C.ViewSettings.ShowSuggestions {
@@ -270,7 +269,7 @@ func RefreshSubPanels(tc *TownhallController) {
 		if tc.activeTrader != nil {
 			MoneyToControlPanel(tc.cp, tc.traderPanel, th.Household, tc.activeTrader, 24, 10, traderTop+float64(IconH)+IconS)
 			for i, task := range tc.activeTrader.Tasks {
-				TaskToControlPanel(tc.cp, tc.traderPanel, i, traderTop+float64(IconH*3)+IconS, task, IconW)
+				TaskToControlPanel(tc.cp, tc.traderPanel, i, traderTop+float64(IconH*3)+IconS, task, singleRowTaskIconW(len(tc.activeTrader.Tasks)))
 			}
 			if tc.activeTrader.SourceExchange != nil {
 				tc.traderPanel.AddImageLabel("market", 24, traderTop+float64(IconH*5), IconS, IconS, gui.ImageLabelStyleRegular)
@@ -304,7 +303,7 @@ func RefreshSubPanels(tc *TownhallController) {
 		if tc.activeExpedition != nil {
 			MoneyToControlPanel(tc.cp, tc.expeditionPanel, th.Household, tc.activeExpedition, 24, 10, traderTop+float64(IconH)+IconS)
 			for i, task := range tc.activeExpedition.Tasks {
-				TaskToControlPanel(tc.cp, tc.expeditionPanel, i, traderTop+float64(IconH*3)+IconS, task, IconW)
+				TaskToControlPanel(tc.cp, tc.expeditionPanel, i, traderTop+float64(IconH*3)+IconS, task, singleRowTaskIconW(len(tc.activeExpedition.Tasks)))
 			}
 		}
 	}
@@ -321,6 +320,24 @@ func RefreshSubPanels(tc *TownhallController) {
 	}
 }
 
+// singleRowTaskIconW returns the distance of task icons, so that all of them fit in one row.
+func singleRowTaskIconW(numTasks int) int {
+	if numTasks > IconRowMax {
+		return IconW * IconRowMax / numTasks
+	}
+	return IconW
+}
+
+// numberPanelRowH is the height of an icon with two rows of numbers below it.
+func numberPanelRowH() int {
+	return IconH + 4 + int(gui.FontSize*1.5)
+}
+
+// numberPanelW is the width of a number with its buttons, which are closer to the number than to the next column.
+func numberPanelW(numChars, columnW int) float64 {
+	return math.Min(float64(columnW), gui.FontSize*(float64(numChars)*0.57+0.85))
+}
+
 func abs(val int) int {
 	if val < 0 {
 		return -val
@@ -329,7 +346,7 @@ func abs(val int) int {
 }
 
 func ArtifactStorageToControlPanel(p *gui.Panel, cp *ControlPanel, st map[*artifacts.Artifact]int, i int, a *artifacts.Artifact, q uint16, top float64, offload bool) {
-	rowH := int(IconS * 2)
+	rowH := numberPanelRowH()
 	xI := i % IconRowMaxButtons
 	yI := i / IconRowMaxButtons
 	w := int(float64(IconW) * float64(IconRowMax) / float64(IconRowMaxButtons))
@@ -345,7 +362,7 @@ func ArtifactStorageToControlPanel(p *gui.Panel, cp *ControlPanel, st map[*artif
 			icon = "arrow_small_down"
 		}
 		offloadButton = &gui.SimpleButton{
-			ButtonGUI: gui.ButtonGUI{Icon: icon, X: float64(24+xI*w) + IconS, Y: top + float64(yI*rowH), SX: IconS / 2.0, SY: IconS,
+			ButtonGUI: gui.ButtonGUI{Icon: icon, X: float64(24+xI*w) + IconS, Y: top + float64(yI*rowH) + 4, SX: IconS / 2.0, SY: IconS - 4,
 				Disabled: func() bool { return st[a] == 0 },
 			},
 			ClickImpl: func() {
@@ -362,7 +379,7 @@ func ArtifactStorageToControlPanel(p *gui.Panel, cp *ControlPanel, st map[*artif
 		}
 		p.AddButton(offloadButton)
 	}
-	p.AddPanel(gui.CreateNumberPanel(float64(24+xI*w), top+float64(yI*rowH+IconH+4), float64(IconW+8), gui.FontSize*1.5, 0, 250, 6, "%v", false,
+	p.AddPanel(gui.CreateNumberPanel(float64(24+xI*w), top+float64(yI*rowH+IconH+4), numberPanelW(3, w), gui.FontSize*1.5, 0, 250, 6, "%v", false,
 		func() int { return abs(st[a]) },
 		func(v int) {
 			if st[a] < 0 {
@@ -443,16 +460,16 @@ func (tc *TownhallController) GetHelperSuggestions() *gui.Suggestion {
 	if suggestion != nil {
 		return suggestion
 	}
-	top := 15 + IconS + LargeIconD
+	top := secondRowTop()
 	if int(tc.th.Household.Money) < int(tc.th.Household.Town.Stats.Global.Money)/10 {
 		return &gui.Suggestion{
 			Message: "Your townhall needs more money. You can either\nincrease tax rates or reduce the subsidies your town\ngives out for poor households.",
-			Icon:    "coin", X: float64(24 + LargeIconD*2), Y: top + LargeIconD/2.0,
+			Icon:    "coin", X: float64(24 + LargeIconW*2), Y: top + LargeIconD/2.0,
 		}
 	} else if len(tc.th.Household.Town.Country.Towns) > 1 && len(tc.th.Traders) == 0 && len(tc.th.Household.Town.Factories) > 0 {
 		return &gui.Suggestion{
 			Message: "Create traders to trade with other towns.\nYou can direct them by clicking on other town's marketplaces.",
-			Icon:    "trader", X: float64(24 + LargeIconD*4), Y: top + LargeIconD/2.0,
+			Icon:    "trader", X: float64(24 + LargeIconW*4), Y: top + LargeIconD/2.0,
 		}
 	}
 	return nil
@@ -462,7 +479,7 @@ func CreateTraderButtonForTownhall(x, y float64, tc *TownhallController, vc *eco
 	p := &gui.Panel{}
 	p.AddImageLabel("vehicles/"+vc.Name, 24, y, LargeIconS, LargeIconS, gui.ImageLabelStyleRegular)
 	p.AddButton(&gui.SimpleButton{
-		ButtonGUI: gui.ButtonGUI{Icon: "plus", X: x + 240, Y: y + float64(IconH/4), SX: IconS, SY: IconS, OnHoover: func() {
+		ButtonGUI: gui.ButtonGUI{Icon: "plus", X: ControlPanelSX - 24 - IconS, Y: y + float64(IconH/4), SX: IconS, SY: IconS, OnHoover: func() {
 			tc.cp.HelperMessage("Create a new trader", true)
 		}},
 		ClickImpl: func() {
@@ -508,7 +525,7 @@ func CreateExpeditionButtonForTownhall(x, y float64, tc *TownhallController, vc 
 	p := &gui.Panel{}
 	p.AddImageLabel("vehicles/"+vc.Name, 24, y, LargeIconS, LargeIconS, gui.ImageLabelStyleRegular)
 	p.AddButton(&gui.SimpleButton{
-		ButtonGUI: gui.ButtonGUI{Icon: "plus", X: x + 240, Y: y + float64(IconH/4), SX: IconS, SY: IconS, OnHoover: func() {
+		ButtonGUI: gui.ButtonGUI{Icon: "plus", X: ControlPanelSX - 24 - IconS, Y: y + float64(IconH/4), SX: IconS, SY: IconS, OnHoover: func() {
 			tc.cp.HelperMessage("Create a new expedition", true)
 		}},
 		ClickImpl: func() {

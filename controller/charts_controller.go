@@ -34,6 +34,7 @@ func icons(as []*artifacts.Artifact) []string {
 func (l *ChartsLabel) Render(cv *canvas.Canvas) {
 	l.Draw(l.img)
 	cv.DrawImage(l.img, 24, ControlPanelSY*0.6, float64(l.img.Width()), float64(l.img.Height()))
+	gui.DrawImageFrame(cv, 24, ControlPanelSY*0.6, float64(l.img.Width()), float64(l.img.Height()))
 }
 
 type ElementLookup func(stats.HistoryElement) uint32
@@ -43,8 +44,8 @@ func (l *ChartsLabel) Draw(cv *canvas.Canvas) {
 	chf := float64(ControlPanelSY*0.3) / 4
 
 	cv.ClearRect(0, 0, float64(l.img.Width()), float64(l.img.Height()))
-	cv.SetFillStyle(filepath.FromSlash("texture/parchment.png"))
-	cv.FillRect(0, 0, float64(l.img.Width()), float64(l.img.Height()))
+	// Stretched, because the edges are visible if it is repeated
+	cv.DrawImage(filepath.FromSlash("texture/parchment.png"), 0, 0, float64(l.img.Width()), float64(l.img.Height()))
 
 	cv.SetLineWidth(2)
 	switch l.state {
@@ -137,7 +138,7 @@ func (l *ChartsLabel) drawCharts(cv *canvas.Canvas, cs []string, y int, icons []
 	var startIdx = 0
 	if numPoints > maxPoints {
 		startIdx = (numPoints - maxPoints) * int(l.timeScale)
-	} else if numPoints < maxPoints {
+	} else if numPoints > 0 && numPoints < maxPoints {
 		dPoint = DPoint * float64(maxPoints) / float64(numPoints)
 	}
 
@@ -172,7 +173,7 @@ func (l *ChartsLabel) drawCharts(cv *canvas.Canvas, cs []string, y int, icons []
 	lh := float64(ControlPanelSY*0.3) / 4 * 0.75
 
 	cv.SetStrokeStyle(color.RGBA{R: 128, G: 64, B: 255, A: 64})
-	for i := 0; i < int(float64(maxPoints)*dPoint/20)+1; i++ {
+	for i := 0; i*20 <= l.img.Width(); i++ {
 		cv.BeginPath()
 		cv.MoveTo(float64(i*20), float64(y))
 		cv.LineTo(float64(i*20), float64(y)-lh)
@@ -231,38 +232,42 @@ func DrawStats(cp *ControlPanel, p *gui.Panel) {
 		ch := int(ControlPanelSY * 0.3)
 		offscreen, _ := goglbackend.NewOffscreen(int(ControlPanelSX)-48, ch, true, cp.C.ctx)
 		cv := canvas.New(offscreen)
-		cl := &ChartsLabel{cp: cp, img: cv, timeScale: 1}
-		cl.Draw(cv)
+		cl := &ChartsLabel{cp: cp, img: cv, timeScale: 1, state: 1}
 		p.AddLabel(cl)
 
 		p.AddButton(&gui.SimpleButton{
-			ButtonGUI: gui.ButtonGUI{Icon: "person", X: float64(24 + LargeIconD*0), Y: ControlPanelSY * 0.5, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+			ButtonGUI: gui.ButtonGUI{Icon: "person", X: float64(24 + LargeIconW*0), Y: ControlPanelSY * 0.5, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 				cp.HelperMessage("Population statistics", true)
 			}},
-			ClickImpl: func() { cl.state = 1 }})
+			ClickImpl: func() { cl.state = 1 },
+			Highlight: func() bool { return cl.state == 1 }})
 		p.AddButton(&gui.SimpleButton{
-			ButtonGUI: gui.ButtonGUI{Icon: "tasks/exchange", X: float64(24 + LargeIconD*1), Y: ControlPanelSY * 0.5, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+			ButtonGUI: gui.ButtonGUI{Icon: "tasks/exchange", X: float64(24 + LargeIconW*1), Y: ControlPanelSY * 0.5, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 				cp.HelperMessage("Goods produced and traded at the market", true)
 			}},
-			ClickImpl: func() { cl.state = 2 }})
+			ClickImpl: func() { cl.state = 2 },
+			Highlight: func() bool { return cl.state == 2 }})
 		p.AddButton(&gui.SimpleButton{
-			ButtonGUI: gui.ButtonGUI{Icon: "coin", X: float64(24 + LargeIconD*2), Y: ControlPanelSY * 0.5, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+			ButtonGUI: gui.ButtonGUI{Icon: "coin", X: float64(24 + LargeIconW*2), Y: ControlPanelSY * 0.5, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 				cp.HelperMessage("Prices", true)
 			}},
-			ClickImpl: func() { cl.state = 3 }})
+			ClickImpl: func() { cl.state = 3 },
+			Highlight: func() bool { return cl.state == 3 }})
 		p.AddButton(&gui.SimpleButton{
-			ButtonGUI: gui.ButtonGUI{Icon: "tasks/transport", X: float64(24 + LargeIconD*3), Y: ControlPanelSY * 0.5, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+			ButtonGUI: gui.ButtonGUI{Icon: "tasks/transport", X: float64(24 + LargeIconW*3), Y: ControlPanelSY * 0.5, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 				cp.HelperMessage("Length of various tasks", true)
 			}},
-			ClickImpl: func() { cl.state = 4 }})
+			ClickImpl: func() { cl.state = 4 },
+			Highlight: func() bool { return cl.state == 4 }})
 		p.AddButton(&gui.SimpleButton{
-			ButtonGUI: gui.ButtonGUI{Icon: "classes", X: float64(24 + LargeIconD*4), Y: ControlPanelSY * 0.5, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+			ButtonGUI: gui.ButtonGUI{Icon: "classes", X: float64(24 + LargeIconW*4), Y: ControlPanelSY * 0.5, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 				cp.HelperMessage("Social classes", true)
 			}},
-			ClickImpl: func() { cl.state = 5 }})
+			ClickImpl: func() { cl.state = 5 },
+			Highlight: func() bool { return cl.state == 5 }})
 
 		p.AddButton(&gui.SimpleButton{
-			ButtonGUI: gui.ButtonGUI{Icon: "time", X: float64(24 + LargeIconD*6), Y: ControlPanelSY * 0.5, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+			ButtonGUI: gui.ButtonGUI{Icon: "time", X: float64(24 + LargeIconW*6), Y: ControlPanelSY * 0.5, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 				cp.HelperMessage("Timescale", true)
 			}},
 			ClickImpl: func() {
@@ -274,7 +279,8 @@ func DrawStats(cp *ControlPanel, p *gui.Panel) {
 				case 12:
 					cl.timeScale = 1
 				}
-			}})
+			},
+			Highlight: func() bool { return false }})
 		p.AddDynamicTextLabel(func() string {
 			switch cl.timeScale {
 			case 1:
@@ -285,7 +291,7 @@ func DrawStats(cp *ControlPanel, p *gui.Panel) {
 				return "Y"
 			}
 			return ""
-		}, float64(24+LargeIconD*6.5), ControlPanelSY*0.5+LargeIconD*0.7)
+		}, float64(24+LargeIconW*6.3), ControlPanelSY*0.5+LargeIconD*0.7)
 
 		var names []string = []string{"Country"}
 		var icons []string = []string{"town"}
