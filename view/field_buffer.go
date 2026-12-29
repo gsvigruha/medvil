@@ -2,8 +2,6 @@ package view
 
 import (
 	"github.com/tfriedel6/canvas"
-	"github.com/tfriedel6/canvas/backend/goglbackend"
-	//"github.com/tfriedel6/canvas/backend/goglbackend/gl"
 	"image/color"
 	"medvil/controller"
 	"medvil/model/navigation"
@@ -16,7 +14,7 @@ import (
 
 type FieldImageCache struct {
 	entries map[string]*CacheEntry
-	ctx     *goglbackend.GLContext
+	pool    *bufferPool
 }
 
 func renderField(cv *canvas.Canvas, c *controller.Controller, f *navigation.Field, rf renderer.RenderedField, season uint8, phase int) {
@@ -137,15 +135,9 @@ func (ic *FieldImageCache) RenderFieldOnBuffer(f *navigation.Field, rf renderer.
 		w := xMax - xMin
 		h := yMax - yMin
 
-		offscreen, _ := goglbackend.NewOffscreen(int(w), int(h), true, ic.ctx)
-		cv := canvas.New(offscreen)
-		cv.ClearRect(0, 0, w, h)
-		renderField(cv, c, f, bufferedRF, season, phase)
-		ic.entries[key] = &CacheEntry{
-			offscreen:   offscreen,
-			cv:          cv,
-			createdTime: t,
-		}
-		return cv
+		ce := ic.pool.get(w, h, t)
+		renderField(ce.cv, c, f, bufferedRF, season, phase)
+		ic.entries[key] = ce
+		return ce.cv
 	}
 }

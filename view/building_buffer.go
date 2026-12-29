@@ -2,7 +2,6 @@ package view
 
 import (
 	"github.com/tfriedel6/canvas"
-	"github.com/tfriedel6/canvas/backend/goglbackend"
 	"medvil/controller"
 	"medvil/model/building"
 	"medvil/renderer"
@@ -20,7 +19,7 @@ type BuildingImageCache struct {
 	unitEntries      map[string]*CacheEntry
 	roofEntries      map[string]*CacheEntry
 	extensionEntries map[string]*CacheEntry
-	ctx              *goglbackend.GLContext
+	pool             *bufferPool
 }
 
 func (ic *BuildingImageCache) RenderBuildingRoofOnBuffer(
@@ -38,15 +37,10 @@ func (ic *BuildingImageCache) RenderBuildingRoofOnBuffer(
 	if ce, ok := ic.roofEntries[key]; ok {
 		return ce.cv, buildings.RenderBuildingRoof(nil, roof, bufferedRF, numUnits, c).Move(xMin-Buffer, yMin-z), xMin - Buffer, yMin - z
 	} else {
-		offscreen, _ := goglbackend.NewOffscreen(int(BuildingBufferW), int(BuildingBufferH), true, ic.ctx)
-		cv := canvas.New(offscreen)
-		cv.ClearRect(0, 0, BuildingBufferW, BuildingBufferH)
+		ce := ic.pool.get(BuildingBufferW, BuildingBufferH, t)
+		cv := ce.cv
 		rbr := buildings.RenderBuildingRoof(cv, roof, bufferedRF, numUnits, c)
-		ic.roofEntries[key] = &CacheEntry{
-			offscreen:   offscreen,
-			cv:          cv,
-			createdTime: t,
-		}
+		ic.roofEntries[key] = ce
 		return cv, rbr.Move(xMin-Buffer, yMin-z), xMin - Buffer, yMin - z
 	}
 }
@@ -74,15 +68,10 @@ func (ic *BuildingImageCache) RenderBuildingUnitOnBuffer(
 	if ce, ok := ic.unitEntries[key]; ok {
 		return ce.cv, buildings.RenderBuildingUnit(nil, unit, bufferedRF, numUnits, c).Move(xMin, yMin-z), xMin, yMin - z
 	} else {
-		offscreen, _ := goglbackend.NewOffscreen(int(BuildingBufferW), int(BuildingBufferH), true, ic.ctx)
-		cv := canvas.New(offscreen)
-		cv.ClearRect(0, 0, BuildingBufferW, BuildingBufferH)
+		ce := ic.pool.get(BuildingBufferW, BuildingBufferH, t)
+		cv := ce.cv
 		rbu := buildings.RenderBuildingUnit(cv, unit, bufferedRF, numUnits, c)
-		ic.unitEntries[key] = &CacheEntry{
-			offscreen:   offscreen,
-			cv:          cv,
-			createdTime: t,
-		}
+		ic.unitEntries[key] = ce
 		return cv, rbu.Move(xMin, yMin-z), xMin, yMin - z
 	}
 }
@@ -103,15 +92,10 @@ func (ic *BuildingImageCache) RenderBuildingExtensionOnBuffer(
 	if ce, ok := ic.extensionEntries[key]; ok {
 		return ce.cv, xMin, yMin - z
 	} else {
-		offscreen, _ := goglbackend.NewOffscreen(int(BuildingBufferW), int(BuildingExtensionBufferH), true, ic.ctx)
-		cv := canvas.New(offscreen)
-		cv.ClearRect(0, 0, BuildingBufferW, BuildingExtensionBufferH)
+		ce := ic.pool.get(BuildingBufferW, BuildingExtensionBufferH, t)
+		cv := ce.cv
 		buildings.RenderBuildingExtension(cv, extension, bufferedRF, numUnits, phase, c)
-		ic.extensionEntries[key] = &CacheEntry{
-			offscreen:   offscreen,
-			cv:          cv,
-			createdTime: t,
-		}
+		ic.extensionEntries[key] = ce
 		return cv, xMin, yMin - z
 	}
 }

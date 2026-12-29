@@ -2,10 +2,10 @@ package view
 
 import (
 	"github.com/tfriedel6/canvas"
-	"github.com/tfriedel6/canvas/backend/goglbackend"
 	"math/rand"
 	"medvil/controller"
 	"medvil/model/terrain"
+	gametime "medvil/model/time"
 	"medvil/renderer"
 	"strconv"
 	"time"
@@ -26,13 +26,36 @@ func getPlantBufferSize(p *terrain.Plant) (float64, float64) {
 	}
 }
 
+// Trees that change on a new day are redrawn gradually, at most this many per frame.
+const MaxPlantRedrawsPerFrame = 5
+
 type PlantImageCache struct {
+	redraws int
 	entries map[string]*CacheEntry
-	ctx     *goglbackend.GLContext
+	pool    *bufferPool
+}
+
+// plantCacheKey identifies the look of a plant. It only contains the day while
+// leaves, flowers, fruits or snow are changing, see DrawBranch. The second result is
+// false if the plant changes every day.
+func plantCacheKey(p *terrain.Plant, calendar *gametime.CalendarType) (string, bool) {
+	if !p.IsTree() {
+		return p.T.Name, true
+	}
+	key := p.CacheKey(calendar) + "#" + strconv.Itoa(int(calendar.Month))
+	switch calendar.Month {
+	case 1, 5, 7, 10:
+		return key, true
+	case 6, 8:
+		if !p.T.TreeT.Blooms {
+			return key, true
+		}
+	}
+	return key + "#" + strconv.Itoa(int(calendar.Day)), false
 }
 
 func (ic *PlantImageCache) RenderPlantOnBuffer(p *terrain.Plant, rf renderer.RenderedField, c *controller.Controller) *canvas.Canvas {
-	keyByShape := p.CacheKey(c.Map.Calendar) + "#" + strconv.Itoa(int(c.Map.Calendar.Month)) + "#" + strconv.Itoa(int(c.Map.Calendar.Day))
+	keyByShape, steady := plantCacheKey(p, c.Map.Calendar)
 	keyByLoc := strconv.Itoa(int(rf.F.X)) + "#" + strconv.Itoa(int(rf.F.Y))
 	t := time.Now().UnixNano()
 	nt := t - int64(rand.Intn(PlantRenderBufferTimeMs/2)*1000*1000) + int64(PlantRenderBufferTimeMs/4*1000*1000)
@@ -44,23 +67,15 @@ func (ic *PlantImageCache) RenderPlantOnBuffer(p *terrain.Plant, rf renderer.Ren
 		return ce.cv
 	}
 	if ce, ok := ic.entries[keyByLoc]; ok {
-		if t-ce.createdTime > int64(PlantRenderBufferTimeMs)*1000*1000 {
-			ce.cv.ClearRect(0, 0, plantBufferW, plantBufferH)
-			RenderPlant(ce.cv, p, bufferedRF, c)
-			ce.createdTime = nt
+		if t-ce.createdTime <= int64(PlantRenderBufferTimeMs)*1000*1000 || ic.redraws >= MaxPlantRedrawsPerFrame {
+			return ce.cv
 		}
-		return ce.cv
+		ic.redraws++
 	}
-	offscreen, _ := goglbackend.NewOffscreen(int(plantBufferW), int(plantBufferH), true, ic.ctx)
-	cv := canvas.New(offscreen)
-	cv.ClearRect(0, 0, plantBufferW, plantBufferH)
-	RenderPlant(cv, p, bufferedRF, c)
-	e := &CacheEntry{
-		offscreen:   offscreen,
-		cv:          cv,
-		createdTime: nt,
-	}
+	e := ic.pool.get(plantBufferW, plantBufferH, nt)
+	RenderPlant(e.cv, p, bufferedRF, c)
+	e.steady = steady
 	ic.entries[keyByShape] = e
 	ic.entries[keyByLoc] = e
-	return cv
+	return e.cv
 }

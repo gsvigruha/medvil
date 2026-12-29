@@ -20,22 +20,23 @@ import (
 // Window represents the opened window with GL context. The Mouse* and Key*
 // functions can be set for callbacks
 type Window struct {
-	Window     *glfw.Window
-	canvas     *canvas.Canvas
-	c          *controller.Controller
-	frameTimes [10]time.Time
-	frameIndex int
-	frameCount int
-	fps        float32
-	close      bool
-	MouseDown  func(button, x, y int)
-	MouseMove  func(x, y int)
-	MouseUp    func(button, x, y int)
-	MouseWheel func(x, y int)
-	KeyDown    func(scancode int, rn rune, name string)
-	KeyUp      func(scancode int, rn rune, name string)
-	KeyChar    func(rn rune)
-	SizeChange func(w, h int)
+	Window      *glfw.Window
+	canvas      *canvas.Canvas
+	c           *controller.Controller
+	frameTimes  [10]time.Time
+	frameIndex  int
+	frameCount  int
+	fps         float32
+	close       bool
+	refreshTime time.Duration
+	MouseDown   func(button, x, y int)
+	MouseMove   func(x, y int)
+	MouseUp     func(button, x, y int)
+	MouseWheel  func(x, y int)
+	KeyDown     func(scancode int, rn rune, name string)
+	KeyUp       func(scancode int, rn rune, name string)
+	KeyChar     func(rn rune)
+	SizeChange  func(w, h int)
 }
 
 // CreateWindow creates a window using SDL and initializes the OpenGL context
@@ -102,8 +103,14 @@ func CreateWindow(title string) (*Window, *canvas.Canvas, *goglbackend.GLContext
 
 	cv := canvas.New(backend)
 	wnd := &Window{
-		Window: window,
-		canvas: cv,
+		Window:      window,
+		canvas:      cv,
+		refreshTime: time.Second / 60,
+	}
+	if m := glfw.GetPrimaryMonitor(); m != nil {
+		if mode := m.GetVideoMode(); mode != nil && mode.RefreshRate > 0 {
+			wnd.refreshTime = time.Second / time.Duration(mode.RefreshRate)
+		}
 	}
 
 	window.SetSizeCallback(func(w *glfw.Window, width, height int) {
@@ -149,6 +156,11 @@ func (wnd *Window) GetGLFWWindow() *glfw.Window {
 // FPS returns the frames per second (averaged over 10 frames)
 func (wnd *Window) FPS() float32 {
 	return wnd.fps
+}
+
+// RefreshTime returns the time between two refreshes of the screen
+func (wnd *Window) RefreshTime() time.Duration {
+	return wnd.refreshTime
 }
 
 // Close can be used to end a call to MainLoop

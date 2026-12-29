@@ -3,6 +3,7 @@ package view
 import (
 	//"fmt"
 	"github.com/tfriedel6/canvas"
+	"math"
 	"medvil/controller"
 	"medvil/model"
 	"medvil/renderer"
@@ -37,6 +38,10 @@ func RenderPhase(phase int, ic *ImageCache, cv *canvas.Canvas, m model.Map, c *c
 		cv.FillRect(0, 0, w, h)
 	}
 
+	// Whole pixels keep the images sharp
+	cameraX, cameraY := c.CameraOffset()
+	offsetX, offsetY := math.Round(-cameraX*DX*2), math.Round(-cameraY*DY*2)
+
 	li := int(c.CenterX) - RadiusI
 	hi := int(c.CenterX) + RadiusI
 	lj := int(c.CenterY) - RadiusI
@@ -59,8 +64,8 @@ func RenderPhase(phase int, ic *ImageCache, cv *canvas.Canvas, m model.Map, c *c
 			}
 
 			var f = m.Fields[pi][pj]
-			x := w/2 - float64(i)*DX + float64(j)*DX
-			y := float64(i)*DY + float64(j)*DY - float64(RadiusI)*DY*2 + h/2
+			x := w/2 - float64(i)*DX + float64(j)*DX + offsetX
+			y := float64(i)*DY + float64(j)*DY - float64(RadiusI)*DY*2 + h/2 + offsetY
 			if x < controller.ControlPanelSX-DX || x > w+DX || y < -DY*2 || y-float64(f.NE)*DZ > h+DY {
 				continue
 			}

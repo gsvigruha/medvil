@@ -127,6 +127,9 @@ type Controller struct {
 	TimeSpeed                 int
 	Paused                    bool
 	RenderCnt                 int
+	glideX                    int
+	glideY                    int
+	glide                     float64
 	pendingMap                chan mapResult
 	ctx                       *goglbackend.GLContext
 }
@@ -417,7 +420,37 @@ func (c *Controller) RenderTick() {
 	if c.RenderCnt >= MaxRenderCnt {
 		c.RenderCnt = 0
 	}
-	c.MoveCenter(c.DX, c.DY)
+}
+
+// MoveCamera scrolls the map by a fraction of a tile while the keys are held down.
+// The camera always finishes the current tile, so the map stops at whole tiles.
+func (c *Controller) MoveCamera(step float64) {
+	if !c.Scrolling() {
+		return
+	}
+	if c.glideX == 0 && c.glideY == 0 {
+		c.glideX, c.glideY = c.DX, c.DY
+	}
+	c.glide += step
+	if c.glide >= 1 {
+		c.MoveCenter(c.glideX, c.glideY)
+		c.glideX, c.glideY = c.DX, c.DY
+		if c.Scrolling() {
+			c.glide -= 1
+		} else {
+			c.glide = 0
+		}
+	}
+}
+
+// Scrolling returns true while the camera is moving.
+func (c *Controller) Scrolling() bool {
+	return c.DX != 0 || c.DY != 0 || c.glideX != 0 || c.glideY != 0
+}
+
+// CameraOffset returns the distance from the center field in tiles.
+func (c *Controller) CameraOffset() (float64, float64) {
+	return float64(c.glideX) * c.glide, float64(c.glideY) * c.glide
 }
 
 func (c *Controller) MouseMoveCallback(wnd *glfw.Window, x float64, y float64) {
