@@ -187,7 +187,10 @@ func (b *Building) ToBuildingUnits(x uint8, y uint8, construction bool) []Buildi
 			Walls:                 []*BuildingWall{n, e, s, w},
 		}
 	}
-	units = append(units, b.getRoof(x, y, construction))
+	// Avoid storing a typed nil pointer in the interface slice
+	if roof := b.getRoof(x, y, construction); roof != nil {
+		units = append(units, roof)
+	}
 	return units
 }
 

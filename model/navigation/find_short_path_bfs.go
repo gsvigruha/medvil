@@ -36,10 +36,14 @@ func CheckField(pe PathElement, pathType PathType, m IMap) bool {
 }
 
 func FindShortPathBFS(m IMap, start Location, dest Destination, pathType PathType) []PathElement {
+	startE := StartElement(m, start)
+	if startE == nil {
+		return nil
+	}
 	var iter = 0
 	r := rand.New(rand.NewSource(int64(start.X*599 + start.Y)))
 	visited := make(map[Location]*[]PathElement, Capacity)
-	se := &BFSElement{PE: m.GetField(start.X, start.Y).GetPathElement(start.Z), prev: nil, d: 1}
+	se := &BFSElement{PE: startE, prev: nil, d: 1}
 	var toVisit = make([]*BFSElement, 1, Capacity)
 	toVisit[0] = se
 	var inQueue = make(map[Location]bool, Capacity)
@@ -55,7 +59,7 @@ func FindShortPathBFS(m IMap, start Location, dest Destination, pathType PathTyp
 				eI = eI.prev
 			}
 			if os.Getenv("MEDVIL_VERBOSE") == "2" {
-				log.Printf("Found path with BFS in: ", iter)
+				log.Printf("Found path with BFS in: %d", iter)
 			}
 			return path
 		}
@@ -87,7 +91,7 @@ func FindShortPathBFS(m IMap, start Location, dest Destination, pathType PathTyp
 		iter++
 	}
 	if os.Getenv("MEDVIL_VERBOSE") == "2" {
-		log.Printf("Not found path with BFS after: ", iter)
+		log.Printf("Not found path with BFS after: %d", iter)
 	}
 	return nil
 }

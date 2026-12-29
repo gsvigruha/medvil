@@ -26,6 +26,10 @@ type Trader struct {
 }
 
 func (t *Trader) ElapseTime(Calendar *time.CalendarType, m navigation.IMap) {
+	if t.Town.Marketplace != nil {
+		// The marketplace might have been built or rebuilt since the trader was created
+		t.SourceExchange = t.Town.Marketplace
+	}
 	t.Person.ElapseTime(Calendar, m)
 	t.Person.Traveller.UseVehicle(t.Vehicle)
 	if Calendar.Hour == 0 && Calendar.Day == 15 {
@@ -33,7 +37,9 @@ func (t *Trader) ElapseTime(Calendar *time.CalendarType, m navigation.IMap) {
 	}
 	if t.Person.IsHome {
 		FindWaterTask(t, 1, false, m)
-		GetFoodTasks(t, 1, t.SourceExchange)
+		if t.SourceExchange != nil {
+			GetFoodTasks(t, 1, t.SourceExchange)
+		}
 		if t.NumTasks("trade", economy.EmptyTag) == 0 {
 			task := t.GetTradeTask(m)
 			if task != nil {
@@ -105,7 +111,7 @@ func (t *Trader) GetGoodsToTrade(a *artifacts.Artifact, src *Marketplace, dst *M
 }
 
 func (t *Trader) GetTradeTask(m navigation.IMap) economy.Task {
-	if t.TargetExchange == nil || !t.SourceExchange.Town.Settings.Trading || !t.TargetExchange.Town.Settings.Trading {
+	if t.SourceExchange == nil || t.TargetExchange == nil || !t.SourceExchange.Town.Settings.Trading || !t.TargetExchange.Town.Settings.Trading {
 		return nil
 	}
 	artifactSourceToDest := t.GetArtifactToTrade(t.SourceExchange, t.TargetExchange)

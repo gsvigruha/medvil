@@ -425,6 +425,9 @@ func (bc *BuildingsController) RotatePlan() {
 }
 
 func (bc *BuildingsController) GetActiveFields(c *Controller, rf *renderer.RenderedField) []navigation.FieldWithContext {
+	if bc.activeSupplier() == nil {
+		return nil
+	}
 	if bc.Plan.BuildingType != building.BuildingTypeTownhall && !bc.activeSupplier().FieldWithinDistance(rf.F) {
 		return nil
 	}

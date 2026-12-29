@@ -440,7 +440,6 @@ func (town *Town) CreateLevelingTask(f *navigation.Field, taskType uint8, m navi
 		f.Construction = true
 		town.Townhall.Household.AddTask(&economy.TerraformTask{
 			F: f,
-			M: m,
 			T: taskType,
 		})
 	}
@@ -543,6 +542,10 @@ func (town *Town) DestroyBuilding(b *building.Building, m navigation.IMap) {
 	case building.BuildingTypeTower:
 		town.Towers = DestroyBuilding(town.Towers, b, m)
 	case building.BuildingTypeMarket:
+		if town.Marketplace == nil || town.Marketplace.Building != b {
+			// Already demolished, or it belongs to another town
+			return
+		}
 		for _, coords := range town.Marketplace.Building.GetBuildingXYs(true) {
 			m.GetField(coords[0], coords[1]).Building = navigation.FieldBuildingObjects{}
 		}

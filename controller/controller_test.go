@@ -1,0 +1,362 @@
+package controller
+
+import (
+	"errors"
+	"fmt"
+	"github.com/go-gl/glfw/v3.3/glfw"
+	"io/ioutil"
+	"math/rand"
+	"medvil/maps"
+	"medvil/model"
+	"medvil/model/artifacts"
+	"medvil/model/building"
+	"medvil/model/navigation"
+	"medvil/model/vehicles"
+	"medvil/renderer"
+	"medvil/view/gui"
+	"os"
+	"path/filepath"
+	"strconv"
+	"testing"
+	"time"
+)
+
+// Tests run in a temporary directory, so they never touch settings or saved games.
+func TestMain(m *testing.M) {
+	os.Exit(func() int {
+		root, err := filepath.Abs("..")
+		if err != nil {
+			panic(err)
+		}
+		dir, err := ioutil.TempDir("", "medvil")
+		if err != nil {
+			panic(err)
+		}
+		defer os.RemoveAll(dir)
+		if err := os.Symlink(filepath.Join(root, "samples"), filepath.Join(dir, "samples")); err != nil {
+			panic(err)
+		}
+		if err := os.Chdir(dir); err != nil {
+			panic(err)
+		}
+		defer os.Chdir(root)
+		return m.Run()
+	}())
+}
+
+type testWindow struct{}
+
+func (w *testWindow) GetGLFWWindow() *glfw.Window { return nil }
+func (w *testWindow) Close()                      {}
+func (w *testWindow) SetController(*Controller)   {}
+
+// newTestController creates a controller without a window or graphics context.
+func newTestController() *Controller {
+	c := &Controller{W: 1920, H: 1080, Window: &testWindow{}, TimeSpeed: 1}
+	c.ControlPanel = &ControlPanel{C: c, topPanel: &gui.Panel{}, HelperPanel: &gui.Panel{}, SelectedHelperPanel: &gui.Panel{}}
+	c.ControlPanel.SetDims(SizeMedium)
+	c.ControlPanel.SetupSplash()
+	return c
+}
+
+func waitForMap(t *testing.T, c *Controller) {
+	t.Helper()
+	for i := 0; i < 6000; i++ {
+		c.ApplyPendingMap()
+		if c.pendingMap == nil {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("map is not ready")
+}
+
+func newTestGame(t *testing.T) *Controller {
+	t.Helper()
+	c := newTestController()
+	c.NewMap(maps.MapConfig{Size: 100, Hills: 5, Lakes: 5, Trees: 5, Resources: 5})
+	waitForMap(t, c)
+	if c.Map == nil {
+		t.Fatal("no map")
+	}
+	return c
+}
+
+func press(c *Controller, key glfw.Key) {
+	c.KeyboardCallback(nil, key, 0, glfw.Press, 0)
+	c.KeyboardCallback(nil, key, 0, glfw.Release, 0)
+}
+
+func TestLoadLatestWithoutSavedGames(t *testing.T) {
+	os.RemoveAll("saved")
+	if f := GetLatestFile(); f != "" {
+		t.Fatalf("unexpected file %s", f)
+	}
+	c := newTestController()
+	press(c, glfw.KeyL)
+	waitForMap(t, c)
+	if c.Map != nil {
+		t.Error("there is nothing to load")
+	}
+}
+
+func TestLoadCorruptGame(t *testing.T) {
+	c := newTestGame(t)
+	m := c.Map
+	os.MkdirAll("saved", 0755)
+	ioutil.WriteFile("saved/bad.mdvl", []byte(`{"0": {"SX"`), 0644)
+	defer os.Remove("saved/bad.mdvl")
+	for _, file := range []string{"bad.mdvl", "missing.mdvl"} {
+		c.Load(file)
+		waitForMap(t, c)
+		if c.Map != m {
+			t.Error("the current game should continue")
+		}
+		if c.ControlPanel.SelectedHelperPanel.IsEmpty() {
+			t.Error("the error should be shown")
+		}
+	}
+}
+
+func TestSaveQuitAndLoad(t *testing.T) {
+	c := newTestGame(t)
+	c.QuitGame()
+	if c.Map != nil {
+		t.Fatal("game should be closed")
+	}
+	if !c.Save("nothing.mdvl") {
+		t.Error("there is nothing to save")
+	}
+	c.Load("latest_autosave.mdvl")
+	waitForMap(t, c)
+	if c.Map == nil {
+		t.Error("game should be loaded")
+	}
+}
+
+func TestQuitKeepsGameIfSavingFails(t *testing.T) {
+	c := newTestGame(t)
+	os.RemoveAll("saved")
+	ioutil.WriteFile("saved", []byte("not a directory"), 0644)
+	defer os.Remove("saved")
+	c.QuitGame()
+	if c.Map == nil {
+		t.Error("unsaved game is lost")
+	}
+}
+
+func TestMapTaskFailures(t *testing.T) {
+	c := newTestController()
+	for _, create := range []func() (*model.Map, error){
+		func() (*model.Map, error) { return nil, errors.New("failed") },
+		func() (*model.Map, error) { panic("failed") },
+	} {
+		c.startMapTask(create)
+		waitForMap(t, c)
+		if c.Map != nil {
+			t.Error("unexpected map")
+		}
+	}
+}
+
+func TestOnlyOneMapTaskRuns(t *testing.T) {
+	c := newTestController()
+	block := make(chan bool)
+	c.startMapTask(func() (*model.Map, error) { <-block; return nil, errors.New("first") })
+	c.startMapTask(func() (*model.Map, error) { t.Error("second task started"); return nil, nil })
+	close(block)
+	waitForMap(t, c)
+}
+
+// This is the crash in the old crash.log: a chain with an artifact nobody produces.
+func TestEconomicChainOfAllArtifacts(t *testing.T) {
+	c := newTestController()
+	s := c.ControlPanel.splash
+	s.page = SplashPageEconomics
+	for _, name := range []string{
+		"vegetable", "fruit", "bread", "meat", "log", "textile", "leather", "beer", "medicine", "tools",
+		"cube", "brick", "board", "tile", "thatch", "paper", "sword", "shield",
+	} {
+		s.selectedA = artifacts.GetArtifact(name)
+		if s.selectedA == nil {
+			t.Fatalf("unknown artifact %s", name)
+		}
+		s.addEconomicsLabels(c.ControlPanel, s.ep)
+	}
+}
+
+func TestControllersWithoutSupplier(t *testing.T) {
+	c := newTestGame(t)
+	rf := &renderer.RenderedField{F: c.Map.Fields[0][0]}
+	c.ShowInfraController()
+	infra := c.ClickHandler
+	c.ShowBuildingControllerForType(building.BuildingTypeFarm)
+	buildings := c.ClickHandler
+	c.ActiveSupplier = nil
+	for _, h := range []ClickHandler{infra, buildings} {
+		if h == nil {
+			t.Fatal("missing click handler")
+		}
+		h.GetActiveFields(c, rf)
+		h.HandleClick(c, rf)
+	}
+}
+
+func TestTraderPanelWithoutMarketplace(t *testing.T) {
+	c := newTestGame(t)
+	town := c.Map.Countries[0].Towns[0]
+	b := town.Townhall.Household.Building
+	town.DestroyBuilding(town.Marketplace.Building, c.Map)
+	v := &vehicles.Vehicle{T: vehicles.TradingCart, Traveller: &navigation.Traveller{FX: b.X, FY: b.Y}}
+	town.Townhall.CreateTrader(v, town.Townhall.Household.People[0])
+	c.Refresh()
+	TraderToControlPanel(c.ControlPanel, town.Townhall.Traders[0])
+	c.Refresh()
+	for i := range c.Map.Fields {
+		for _, f := range c.Map.Fields[i] {
+			if f.Building.GetBuilding() != nil {
+				rf := &renderer.RenderedField{F: f}
+				c.ClickHandler.GetActiveFields(c, rf)
+				c.ClickHandler.HandleClick(c, rf)
+			}
+		}
+	}
+}
+
+func TestMineUseTypeIcon(t *testing.T) {
+	for ut := 0; ut < 256; ut++ {
+		if MineUseTypeIcon(uint8(ut)) == "" {
+			t.Errorf("no icon for %d", ut)
+		}
+	}
+}
+
+// openRandomPanel does the same as clicking on a building or on a menu button.
+func openRandomPanel(r *rand.Rand, c *Controller) {
+	town := c.Map.Countries[0].Towns[0]
+	c.Reset()
+	c.ActiveSupplier = town
+	cp := c.ControlPanel
+	switch r.Intn(14) {
+	case 0:
+		TownhallToControlPanel(cp, town.Townhall)
+	case 1:
+		if town.Marketplace != nil {
+			MarketplaceToControlPanel(cp, town.Marketplace)
+		}
+	case 2:
+		for _, h := range town.Farms {
+			FarmToControlPanel(cp, h)
+		}
+	case 3:
+		for _, h := range town.Workshops {
+			WorkshopToControlPanel(cp, h)
+		}
+	case 4:
+		for _, h := range town.Mines {
+			MineToControlPanel(cp, h)
+		}
+	case 5:
+		for _, h := range town.Factories {
+			FactoryToControlPanel(cp, h)
+		}
+	case 6:
+		for _, h := range town.Towers {
+			TowerToControlPanel(cp, h)
+		}
+	case 7:
+		// The map panel is not covered, it needs a graphics context
+		c.ShowLibraryController()
+	case 8:
+		c.ShowDemolishController()
+	case 9:
+		c.ShowInfraController()
+	case 10, 11:
+		c.ShowBuildingControllerForType([]building.BuildingType{
+			building.BuildingTypeFarm, building.BuildingTypeMine, building.BuildingTypeWorkshop, building.BuildingTypeFactory,
+			building.BuildingTypeTower, building.BuildingTypeTownhall, building.BuildingTypeMarket}[r.Intn(7)])
+	case 12:
+		for _, trader := range town.Townhall.Traders {
+			TraderToControlPanel(cp, trader)
+		}
+		for _, e := range town.Townhall.Expeditions {
+			c.ActiveSupplier = e
+			ExpeditionToControlPanel(cp, e)
+		}
+	case 13:
+		var constructions []*building.Construction = town.Constructions
+		for _, con := range constructions {
+			ConstructionToControlPanel(cp, con)
+		}
+	}
+}
+
+// TestStressMonkey clicks randomly on the panels and on the map while the game is running.
+func TestStressMonkey(t *testing.T) {
+	if testing.Short() {
+		t.Skip("stress test")
+	}
+	steps := 4000
+	first := int64(1)
+	if v, err := strconv.Atoi(os.Getenv("MEDVIL_STRESS_SEED")); err == nil {
+		first = int64(v)
+	}
+	for seed := first; seed < first+3; seed++ {
+		t.Run(fmt.Sprintf("seed%d", seed), func(t *testing.T) {
+			r := rand.New(rand.NewSource(seed))
+			c := newTestGame(t)
+			for _, a := range artifacts.All {
+				c.Map.Countries[0].Towns[0].Townhall.Household.Resources.Add(a, 1000)
+			}
+			keys := []glfw.Key{glfw.KeyQ, glfw.KeyE, glfw.KeyP, glfw.KeyW, glfw.KeyTab, glfw.KeyEscape, glfw.KeyEnter}
+			for i := 0; i < steps; i++ {
+				if i%10 == 0 {
+					openRandomPanel(r, c)
+				}
+				c.X, c.Y = r.Float64()*ControlPanelSX, r.Float64()*ControlPanelSY
+				c.ControlPanel.CaptureMove(c.X, c.Y)
+				// The top panel is skipped, because it can open the map panel
+				if c.ControlPanel.dynamicPanel != nil {
+					c.ControlPanel.dynamicPanel.CaptureClick(c.X, c.Y)
+				}
+				if c.ControlPanel.popup != nil {
+					c.ControlPanel.popup.CaptureClick(r.Float64()*float64(c.W), r.Float64()*float64(c.H))
+				}
+				if r.Intn(10) == 0 {
+					press(c, keys[r.Intn(len(keys))])
+				}
+				if c.Map == nil {
+					// The game was closed, continue it
+					c.Load("latest_autosave.mdvl")
+				}
+				waitForMap(t, c)
+				if c.Map == nil {
+					t.Fatal("could not continue the game")
+				}
+				if c.ClickHandler != nil {
+					b := c.Map.Countries[0].Towns[0].Townhall.Household.Building
+					f := c.Map.GetField(uint16(int(b.X)+r.Intn(30)-15), uint16(int(b.Y)+r.Intn(30)-15))
+					if r.Intn(5) == 0 {
+						f = c.Map.Fields[r.Intn(int(c.Map.SX))][r.Intn(int(c.Map.SY))]
+					}
+					if f != nil {
+						rf := &renderer.RenderedField{F: f}
+						for _, af := range c.ClickHandler.GetActiveFields(c, rf) {
+							if af == nil || af.Field() == nil {
+								t.Fatalf("%T returned a nil field", c.ClickHandler)
+							}
+						}
+						c.ClickHandler.HandleClick(c, rf)
+					}
+				}
+				c.ControlPanel.GetHelperSuggestions()
+				for j := 0; j < 5; j++ {
+					c.Map.Calendar.Tick()
+					c.Map.ElapseTime()
+				}
+				c.Refresh()
+				c.RenderTick()
+			}
+		})
+	}
+}

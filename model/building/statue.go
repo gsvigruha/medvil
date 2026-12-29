@@ -22,6 +22,7 @@ var ObeliskType = &StatueType{
 
 var StatueTypes = [...]*StatueType{
 	FountainType,
+	ObeliskType,
 }
 
 func GetStatueType(name string) *StatueType {

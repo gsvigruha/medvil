@@ -67,8 +67,8 @@ func (b *BuildingPlan) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	shape := j["baseShape"]
-	for i := range shape {
-		for j := range shape[i] {
+	for i := 0; i < len(shape) && i < BuildingBaseMaxSize; i++ {
+		for j := 0; j < len(shape[i]) && j < BuildingBaseMaxSize; j++ {
 			if shape[i][j] != nil {
 				b.BaseShape[i][j] = &PlanUnits{}
 				for k := range shape[i][j] {

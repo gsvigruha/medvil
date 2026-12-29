@@ -64,6 +64,7 @@ func main() {
 	fmt.Println("CPUs: " + strconv.Itoa(runtime.NumCPU()))
 
 	wnd.MainLoop(func() {
+		c.ApplyPendingMap()
 		if c.Map != nil {
 			start := time.Now()
 			c.MapLock.Lock()
@@ -84,8 +85,8 @@ func main() {
 
 			elapsed := time.Since(start)
 			if os.Getenv("MEDVIL_VERBOSE") == "2" {
-				log.Printf("Cycle took %s (fps %s)", elapsed, wnd.FPS())
-				log.Printf("%s", c.Map.Calendar)
+				log.Printf("Cycle took %s (fps %v)", elapsed, wnd.FPS())
+				log.Printf("%v", c.Map.Calendar)
 			}
 			if elapsed.Nanoseconds() < FrameRenderTimeNs {
 				time.Sleep(time.Duration(FrameRenderTimeNs-elapsed.Nanoseconds()) * time.Nanosecond)

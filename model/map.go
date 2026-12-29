@@ -266,7 +266,8 @@ func (m *Map) AddBuilding(x, y uint16, bp *building.BuildingPlan, construction b
 }
 
 func (m *Map) ShortPath(start navigation.Location, dest navigation.Destination, pathType navigation.PathType) *navigation.Path {
-	if dest.Check(m.GetField(start.X, start.Y).GetPathElement(start.Z)) {
+	startE := navigation.StartElement(m, start)
+	if startE == nil || dest.Check(startE) {
 		return nil
 	}
 	var p []navigation.PathElement
@@ -275,7 +276,7 @@ func (m *Map) ShortPath(start navigation.Location, dest navigation.Destination, 
 	} else {
 		p = navigation.FindShortPathBFS(m, start, dest, pathType)
 	}
-	if p != nil {
+	if len(p) > 1 {
 		return &navigation.Path{P: p[1:]}
 	}
 	return nil
@@ -284,7 +285,9 @@ func (m *Map) ShortPath(start navigation.Location, dest navigation.Destination, 
 func (m *Map) FindDest(start navigation.Location, dest navigation.Destination, pathType navigation.PathType) *navigation.Field {
 	p := navigation.FindShortPathBFS(m, start, dest, pathType)
 	if p != nil {
-		return p[len(p)-1].(*navigation.Field)
+		if f, ok := p[len(p)-1].(*navigation.Field); ok {
+			return f
+		}
 	}
 	return nil
 }

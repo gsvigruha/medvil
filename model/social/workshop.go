@@ -46,7 +46,9 @@ func (w *Workshop) ElapseTime(Calendar *time.CalendarType, m navigation.IMap) {
 				}
 				profits = append(profits, profit)
 			}
-			w.Manufacture = economy.GetManufacture(mNames[util.RandomIndexWeighted(profits)])
+			if len(mNames) > 0 {
+				w.Manufacture = economy.GetManufacture(mNames[util.RandomIndexWeighted(profits)])
+			}
 		}
 		if w.Manufacture != nil && (w.Household.Town.Settings.Coinage || w.Manufacture.Name != "goldsmith") {
 			purchasableInputs := artifacts.Purchasable(w.Manufacture.Inputs)
@@ -70,7 +72,10 @@ func (w *Workshop) ElapseTime(Calendar *time.CalendarType, m navigation.IMap) {
 							w.Household.Resources.Get(water) < economy.MinFoodOrDrinkPerPerson*numP+WaterTransportQuantity &&
 							w.Household.NumTasks("transport", economy.SingleTag(water.Idx)) == 0 {
 							hf := w.Household.RandomField(m, navigation.Field.BuildingNonExtension)
-							pickup := m.FindDest(navigation.Location{X: hf.X, Y: hf.Y, Z: 0}, economy.WaterDestination{}, navigation.PathTypePedestrian)
+							var pickup *navigation.Field
+							if hf != nil {
+								pickup = m.FindDest(navigation.Location{X: hf.X, Y: hf.Y, Z: 0}, economy.WaterDestination{}, navigation.PathTypePedestrian)
+							}
 							if pickup != nil {
 								w.Household.AddPriorityTask(&economy.TransportTask{
 									PickupD:        pickup,

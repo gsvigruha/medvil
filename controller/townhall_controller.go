@@ -465,7 +465,11 @@ func CreateTraderButtonForTownhall(x, y float64, tc *TownhallController, vc *eco
 		}},
 		ClickImpl: func() {
 			h := tc.th.Household
-			factory := social.PickFactory(h.Town.Factories, vc.BuildingExtensionType, tc.th.Household.Town.Marketplace.Building, m)
+			if h.Town.Marketplace == nil {
+				tc.cp.HelperMessage("Traders need a marketplace", false)
+				return
+			}
+			factory := social.PickFactory(h.Town.Factories, vc.BuildingExtensionType, h.Town.Marketplace.Building, m)
 			if factory != nil {
 				order := factory.CreateOrder(vc, h)
 				if order != nil {

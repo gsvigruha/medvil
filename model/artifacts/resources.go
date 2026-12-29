@@ -91,6 +91,10 @@ func (r *Resources) AddResources(or Resources) {
 }
 
 func (r *Resources) Add(a *Artifact, q uint16) {
+	if a == nil {
+		// For example plants without a yield
+		return
+	}
 	if r.Artifacts == nil {
 		r.Artifacts = make(map[*Artifact]uint16)
 	}

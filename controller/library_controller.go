@@ -22,10 +22,10 @@ type LibraryController struct {
 }
 
 func (lc *LibraryController) CaptureKey(key glfw.Key) {
-	if lc.cp.C.Map != nil {
+	if lc.cp.C.Map != nil && lc.fileTextField != nil {
 		if (key >= glfw.KeyA && key <= glfw.KeyZ) || key == glfw.KeySpace || (key >= glfw.Key0 && key <= glfw.Key9) {
 			if len(lc.fileTextField.Text) < 20 {
-				lc.fileTextField.Text = lc.fileTextField.Text + strings.ToLower(string(key))
+				lc.fileTextField.Text = lc.fileTextField.Text + strings.ToLower(string(rune(key)))
 			}
 		} else if key == glfw.KeyBackspace {
 			if len(lc.fileTextField.Text) > 0 {
@@ -76,7 +76,7 @@ func LibraryToControlPanel(cp *ControlPanel) {
 			cp.HelperMessage("Start a new game", true)
 		}},
 		ClickImpl: func() {
-			go cp.C.NewMap(*config)
+			cp.C.NewMap(*config)
 		}})
 	p.AddTextLabel("Start a new game", 24+float64(LargeIconD), nTop+float64(IconS*7.16))
 
@@ -120,7 +120,7 @@ func LibraryToControlPanel(cp *ControlPanel) {
 				return filesDropdown.GetSelectedValue() == ""
 			}},
 		ClickImpl: func() {
-			go cp.C.Load(filesDropdown.GetSelectedValue())
+			cp.C.Load(filesDropdown.GetSelectedValue())
 			CPActionCancel(cp.C)
 		}})
 
@@ -129,7 +129,7 @@ func LibraryToControlPanel(cp *ControlPanel) {
 			cp.HelperMessage("Save game to an existing file", true)
 		}},
 		ClickImpl: func() {
-			go cp.C.Save(filesDropdown.GetSelectedValue())
+			cp.C.Save(filesDropdown.GetSelectedValue())
 		}}
 	saveButton.Disabled = func() bool {
 		return cp.C.Map == nil || filesDropdown.GetSelectedValue() == "" || strings.HasPrefix(filesDropdown.GetSelectedValue(), "example")
@@ -142,8 +142,9 @@ func LibraryToControlPanel(cp *ControlPanel) {
 				cp.HelperMessage("Save game to a new file", true)
 			}},
 			ClickImpl: func() {
-				go cp.C.Save(lc.fileTextField.Text + ".mdvl")
-				CPActionCancel(cp.C)
+				if cp.C.Save(lc.fileTextField.Text + ".mdvl") {
+					CPActionCancel(cp.C)
+				}
 			}}
 		plusButton.Disabled = func() bool { return cp.C.Map == nil || lc.fileTextField.Text == "" }
 		p.AddButton(plusButton)
@@ -248,9 +249,7 @@ func LibraryToControlPanel(cp *ControlPanel) {
 			},
 			Disabled: func() bool { return cp.C.Map == nil }},
 		ClickImpl: func() {
-			cp.C.Save("latest_autosave.mdvl")
-			cp.C.Map = nil
-			cp.C.ShowLibraryController()
+			cp.C.QuitGame()
 		}})
 	p.AddButton(&gui.SimpleButton{
 		ButtonGUI: gui.ButtonGUI{Icon: "quit", X: 24 + float64(IconW), Y: ControlPanelSY*0.85 + float64(IconH)/2, SX: IconS, SY: IconS, OnHoover: func() {

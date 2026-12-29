@@ -114,6 +114,10 @@ func CreateWindow(title string) (*Window, *canvas.Canvas, *goglbackend.GLContext
 			backend.SetBounds(0, 0, fbw, fbh)
 		}
 		fbw, fbh := window.GetFramebufferSize()
+		if fbw <= 0 || fbh <= 0 {
+			// The window is minimized
+			return
+		}
 		wnd.c.ControlPanel.SetupDims(fbw, fbh)
 	})
 	window.SetCloseCallback(func(w *glfw.Window) {

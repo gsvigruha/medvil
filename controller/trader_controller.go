@@ -25,7 +25,7 @@ func TraderToControlPanel(cp *ControlPanel, trader *social.Trader) {
 }
 
 func TraderToPanel(cp *ControlPanel, p *gui.Panel, trader *social.Trader) {
-	MoneyToControlPanel(cp, p, trader.SourceExchange.Town.Townhall.Household, trader, 100, 10, LargeIconD+float64(IconH)+24)
+	MoneyToControlPanel(cp, p, trader.Town.Townhall.Household, trader, 100, 10, LargeIconD+float64(IconH)+24)
 	PersonToPanel(cp, p, 0, trader.Person, IconW, PersonGUIY*ControlPanelSY)
 	p.AddScaleLabel("heating", 24, ArtifactsGUIY*ControlPanelSY, IconS, IconS, 4, float64(trader.GetHeating())/100, false,
 		func(scaleStr string) {
@@ -86,8 +86,10 @@ func (tc *TraderController) Refresh() {
 
 func (tc *TraderController) GetActiveFields(c *Controller, rf *renderer.RenderedField) []navigation.FieldWithContext {
 	var fs []navigation.FieldWithContext
-	for _, coords := range tc.trader.SourceExchange.Building.GetBuildingXYs(true) {
-		fs = append(fs, c.Map.GetField(coords[0], coords[1]))
+	if tc.trader.SourceExchange != nil {
+		for _, coords := range tc.trader.SourceExchange.Building.GetBuildingXYs(true) {
+			fs = append(fs, c.Map.GetField(coords[0], coords[1]))
+		}
 	}
 	if tc.trader.TargetExchange != nil {
 		for _, coords := range tc.trader.TargetExchange.Building.GetBuildingXYs(true) {
@@ -102,12 +104,12 @@ func (tc *TraderController) GetActiveFields(c *Controller, rf *renderer.Rendered
 
 func HandleClickForTrader(trader *social.Trader, c *Controller, rf *renderer.RenderedField) bool {
 	th := c.ReverseReferences.BuildingToTownhall[rf.F.Building.GetBuilding()]
-	if th != nil && th != trader.SourceExchange.Town.Townhall {
+	if th != nil && th != trader.Town.Townhall {
 		trader.TargetExchange = th.Household.Town.Marketplace
 		return true
 	}
 	mp := c.ReverseReferences.BuildingToMarketplace[rf.F.Building.GetBuilding()]
-	if mp != nil && mp != trader.SourceExchange.Town.Marketplace {
+	if mp != nil && mp != trader.Town.Marketplace {
 		trader.TargetExchange = mp
 		return true
 	}

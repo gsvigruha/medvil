@@ -80,8 +80,11 @@ var OutlawConf = CountryConf{
 	OptimizeForDistance:  true,
 }
 
-func addFarm(conf CountryConf, town *social.Town, villageSize int, m *model.Map) {
-	x, y := pickHouseCoord(int(town.Marketplace.Building.X), int(town.Marketplace.Building.Y), 2, villageSize+5, m)
+func addFarm(conf CountryConf, town *social.Town, villageSize int, m *model.Map) bool {
+	x, y, ok := pickHouseCoord(int(town.Marketplace.Building.X), int(town.Marketplace.Building.Y), 2, villageSize+5, m)
+	if !ok {
+		return false
+	}
 	farmB := &building.Building{
 		Plan: building.BuildingPlanFromJSON(conf.FarmPlan),
 		X:    uint16(x),
@@ -107,13 +110,17 @@ func addFarm(conf CountryConf, town *social.Town, villageSize int, m *model.Map)
 	addFarmLand(farm, economy.FarmFieldUseTypeOrchard, -1, -2, m)
 	addFarmLand(farm, economy.FarmFieldUseTypeOrchard, -2, -2, m)
 	town.Farms = append(town.Farms, farm)
+	return true
 }
 
 func addFarmLand(farm *social.Farm, useType uint8, dx, dy int, m *model.Map) {
 	x := uint16(int(farm.Household.Building.X) + dx)
 	y := uint16(int(farm.Household.Building.Y) + dy)
 	f := m.GetField(x, y)
-	if f != nil && f.Arable() {
+	if f == nil {
+		return
+	}
+	if f.Arable() {
 		farm.Land = append(farm.Land,
 			social.FarmLand{
 				X:       x,
@@ -126,10 +133,16 @@ func addFarmLand(farm *social.Farm, useType uint8, dx, dy int, m *model.Map) {
 	f.Allocated = true
 }
 
-func pickHouseCoord(cx, cy, minD, maxD int, m *model.Map) (int, int) {
+// MaxHouseCoordAttempts limits the search, there might be no suitable place.
+const MaxHouseCoordAttempts = 10000
+
+func pickHouseCoord(cx, cy, minD, maxD int, m *model.Map) (int, int, bool) {
 	var x, y int
 	var success bool = false
-	for !success {
+	for attempt := 0; !success; attempt++ {
+		if attempt >= MaxHouseCoordAttempts {
+			return 0, 0, false
+		}
 		x = cx + rand.Intn(maxD*2) - maxD
 		y = cy + rand.Intn(maxD*2) - maxD
 		success = true
@@ -144,7 +157,7 @@ func pickHouseCoord(cx, cy, minD, maxD int, m *model.Map) (int, int) {
 			}
 		}
 	}
-	return x, y
+	return x, y, true
 }
 
 func GenerateCountry(t uint8, m *model.Map) bool {
@@ -208,7 +221,10 @@ func GenerateCountry(t uint8, m *model.Map) bool {
 	if conf.Village {
 		villageSize := rand.Intn(2)
 		{
-			x, y := pickHouseCoord(int(marketplace.X), int(marketplace.Y), 2, 4, m)
+			x, y, ok := pickHouseCoord(int(marketplace.X), int(marketplace.Y), 2, 4, m)
+			if !ok {
+				return false
+			}
 			workshopB := &building.Building{
 				Plan: building.BuildingPlanFromJSON(conf.WorkshopPlan),
 				X:    uint16(x),
@@ -224,7 +240,10 @@ func GenerateCountry(t uint8, m *model.Map) bool {
 			town.Workshops = append(town.Workshops, workshop)
 		}
 		{
-			x, y := pickHouseCoord(int(marketplace.X), int(marketplace.Y), 2, 4, m)
+			x, y, ok := pickHouseCoord(int(marketplace.X), int(marketplace.Y), 2, 4, m)
+			if !ok {
+				return false
+			}
 			workshopB := &building.Building{
 				Plan: building.BuildingPlanFromJSON(conf.WorkshopPlan),
 				X:    uint16(x),
@@ -240,7 +259,9 @@ func GenerateCountry(t uint8, m *model.Map) bool {
 			town.Workshops = append(town.Workshops, workshop)
 		}
 		for i := 0; i < villageSize+2; i++ {
-			addFarm(conf, town, villageSize, m)
+			if !addFarm(conf, town, villageSize, m) {
+				return false
+			}
 		}
 		town.Townhall.Household.TargetNumPeople = 2
 	}

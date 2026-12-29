@@ -77,7 +77,7 @@ func (ic *ImageCache) Clean() {
 		}
 	}
 	if os.Getenv("MEDVIL_VERBOSE") == "2" {
-		log.Printf("Buffer sizes: Plant %s, Fields %s, Building units %s, Building roofs %s, Building extensions %s",
+		log.Printf("Buffer sizes: Plant %d, Fields %d, Building roofs %d, Building units %d, Building extensions %d",
 			len(ic.Pic.entries), len(ic.Fic.entries), len(ic.Bic.roofEntries), len(ic.Bic.unitEntries), len(ic.Bic.extensionEntries))
 	}
 }

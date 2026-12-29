@@ -176,5 +176,8 @@ func (mc *MineController) GetHelperSuggestions() *gui.Suggestion {
 }
 
 func MineUseTypeIcon(useType uint8) string {
-	return "artifacts/" + economy.MineUseTypeArtifact(useType).Name
+	if a := economy.MineUseTypeArtifact(useType); a != nil {
+		return "artifacts/" + a.Name
+	}
+	return "mine_mixed"
 }

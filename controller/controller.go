@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/glfw/v3.3/glfw"
 	"github.com/tfriedel6/canvas/backend/goglbackend"
 	"io/ioutil"
+	"log"
 	"medvil/maps"
 	"medvil/model"
 	"medvil/model/building"
@@ -15,6 +16,7 @@ import (
 	"medvil/view/gui"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"sync"
 )
 
@@ -125,6 +127,7 @@ type Controller struct {
 	TimeSpeed                 int
 	Paused                    bool
 	RenderCnt                 int
+	pendingMap                chan mapResult
 	ctx                       *goglbackend.GLContext
 }
 
@@ -186,11 +189,9 @@ func (c *Controller) KeyboardCallback(wnd *glfw.Window, key glfw.Key, code int, 
 			c.Paused = true
 			c.ControlPanel.popup = gui.CreatePopup("Do you want to quit your game?", float64(c.W), float64(c.H), LargeIconS,
 				func() {
-					c.Save("latest_autosave.mdvl")
-					c.Map = nil
 					c.Paused = false
 					c.ControlPanel.popup = nil
-					c.ShowLibraryController()
+					c.QuitGame()
 				},
 				func() {
 					c.Paused = false
@@ -467,34 +468,112 @@ func (c *Controller) AddRenderedTraveller(rt *renderer.RenderedTraveller) {
 	c.TempRenderedTravellers = append(c.TempRenderedTravellers, rt)
 }
 
-func (c *Controller) Save(fileName string) {
+// Save writes the current game to a file and returns true if it succeeded. It has
+// to be called on the main thread, since the UI modifies the map there.
+func (c *Controller) Save(fileName string) bool {
 	if c.Map == nil {
+		return true
+	}
+	c.MapLock.Lock()
+	err := maps.Serialize(c.Map, filepath.FromSlash("saved/"+fileName))
+	c.MapLock.Unlock()
+	if err != nil {
+		log.Printf("Saving failed: %v", err)
+		c.ControlPanel.SelectedHelperMessage("Could not save the game")
+		return false
+	}
+	return true
+}
+
+// QuitGame saves and closes the current game. The game stays open if it could not
+// be saved.
+func (c *Controller) QuitGame() {
+	saved := c.Save("latest_autosave.mdvl")
+	if saved {
+		c.Map = nil
+	}
+	c.ShowLibraryController()
+	if !saved {
+		c.ControlPanel.SelectedHelperMessage("Could not save the game")
+	}
+}
+
+type mapResult struct {
+	m   *model.Map
+	err error
+}
+
+// startMapTask creates a map in the background. The result is picked up on the
+// main thread by ApplyPendingMap, because swapping the map and the panels while
+// they are being rendered is not safe.
+func (c *Controller) startMapTask(create func() (*model.Map, error)) {
+	if c.pendingMap != nil {
+		// Already loading
+		return
+	}
+	pending := make(chan mapResult, 1)
+	c.pendingMap = pending
+	go func() {
+		var result mapResult
+		defer func() {
+			if r := recover(); r != nil {
+				result = mapResult{err: fmt.Errorf("%v\n%s", r, debug.Stack())}
+			}
+			pending <- result
+		}()
+		result.m, result.err = create()
+	}()
+}
+
+// takePendingMap returns the finished map, if there is any.
+func (c *Controller) takePendingMap() (mapResult, bool) {
+	select {
+	case result := <-c.pendingMap:
+		c.pendingMap = nil
+		return result, true
+	default:
+		return mapResult{}, false
+	}
+}
+
+// ApplyPendingMap switches to the map being loaded or generated once it is ready.
+// It has to be called on the main thread.
+func (c *Controller) ApplyPendingMap() {
+	result, ok := c.takePendingMap()
+	if !ok {
+		return
+	}
+	if result.err != nil {
+		log.Printf("Loading failed: %v", result.err)
+		c.ControlPanel.SelectedHelperMessage("Could not load the game")
 		return
 	}
 	c.MapLock.Lock()
-	maps.Serialize(c.Map, filepath.FromSlash("saved/"+fileName))
+	c.Map = result.m
+	c.LinkMap()
 	c.MapLock.Unlock()
+	c.Reset()
+	c.ControlPanel.dynamicPanel = nil
 }
 
 func (c *Controller) Load(fileName string) {
-	m := maps.Deserialize(filepath.FromSlash("saved/" + fileName)).(*model.Map)
-	maps.SetSeasonIndex(m)
-	c.MapLock.Lock()
-	c.Map = m
-	c.LinkMap()
-	c.MapLock.Unlock()
-	c.Reset()
-	c.ControlPanel.dynamicPanel = nil
+	if fileName == "" {
+		return
+	}
+	c.startMapTask(func() (*model.Map, error) {
+		m, err := maps.Deserialize(filepath.FromSlash("saved/" + fileName))
+		if err != nil {
+			return nil, err
+		}
+		maps.SetSeasonIndex(m)
+		return m, nil
+	})
 }
 
 func (c *Controller) NewMap(config maps.MapConfig) {
-	m := maps.NewMap(config)
-	c.MapLock.Lock()
-	c.Map = m
-	c.LinkMap()
-	c.MapLock.Unlock()
-	c.Reset()
-	c.ControlPanel.dynamicPanel = nil
+	c.startMapTask(func() (*model.Map, error) {
+		return maps.NewMap(config), nil
+	})
 }
 
 func (c *Controller) LinkMap() {
