@@ -55,7 +55,7 @@ func newTestController() *Controller {
 	c := &Controller{W: 1920, H: 1080, Window: &testWindow{}, TimeSpeed: 1}
 	c.ControlPanel = &ControlPanel{C: c, topPanel: &gui.Panel{}, HelperPanel: &gui.Panel{}, SelectedHelperPanel: &gui.Panel{}}
 	c.ControlPanel.SetDims(SizeMedium)
-	c.ControlPanel.SetupSplash()
+	c.ShowLibraryController()
 	return c
 }
 
@@ -171,7 +171,9 @@ func TestOnlyOneMapTaskRuns(t *testing.T) {
 // This is the crash in the old crash.log: a chain with an artifact nobody produces.
 func TestEconomicChainOfAllArtifacts(t *testing.T) {
 	c := newTestController()
-	s := c.ControlPanel.splash
+	menu := c.ControlPanel.dynamicPanel.(*MainMenu)
+	menu.ShowPage(MenuPageHelp)
+	s := menu.help
 	s.page = SplashPageEconomics
 	for _, name := range []string{
 		"vegetable", "fruit", "bread", "meat", "log", "textile", "leather", "beer", "medicine", "tools",
@@ -377,7 +379,7 @@ func TestTopButtonsAfterQuit(t *testing.T) {
 		c.X, c.Y = s.X+s.SX/2, s.Y+s.SY/2
 		c.MouseButtonCallback(nil, glfw.MouseButton1, glfw.Press, 0)
 	}
-	if !c.ControlPanel.IsDynamicPanelType("LibraryController") {
+	if !c.ControlPanel.IsDynamicPanelType("MainMenu") {
 		t.Error("the main menu should stay open")
 	}
 }
@@ -389,7 +391,7 @@ func TestFailedLoadReturnsToMainMenu(t *testing.T) {
 	c.Load("missing.mdvl")
 	CPActionCancel(c)
 	waitForMap(t, c)
-	if !c.ControlPanel.IsDynamicPanelType("LibraryController") {
+	if !c.ControlPanel.IsDynamicPanelType("MainMenu") {
 		t.Error("the main menu should be open")
 	}
 	if c.ControlPanel.SelectedHelperPanel.IsEmpty() {
@@ -423,5 +425,169 @@ func TestCameraGlidesToWholeTiles(t *testing.T) {
 				t.Errorf("the camera should stop at %d %d: %d %d %v %v", jump.CenterX, jump.CenterY, c.CenterX, c.CenterY, x, y)
 			}
 		}
+	}
+}
+
+// clickMenu clicks on a button of the main menu given by its text or icon.
+func clickMenu(t *testing.T, c *Controller, name string) {
+	t.Helper()
+	m := c.ControlPanel.dynamicPanel.(*MainMenu)
+	panels := []*gui.Panel{m.menu, m.pageP}
+	if m.help != nil {
+		panels = append(panels, m.help.p)
+	}
+	for _, p := range panels {
+		if p == nil {
+			continue
+		}
+		for _, b := range p.Buttons {
+			var g gui.ButtonGUI
+			switch b := b.(type) {
+			case *gui.MenuButton:
+				g = b.ButtonGUI
+				g.Icon = b.Text()
+			case *gui.SimpleButton:
+				g = b.ButtonGUI
+			}
+			if g.Icon == name {
+				c.X, c.Y = g.X+g.SX/2, g.Y+g.SY/2
+				c.MouseButtonCallback(nil, glfw.MouseButton1, glfw.Press, 0)
+				return
+			}
+		}
+	}
+	t.Fatalf("no button %s", name)
+}
+
+func TestMainMenuFitsInWindow(t *testing.T) {
+	for _, size := range [][2]int{{800, 600}, {1100, 650}, {1280, 720}, {1920, 1080}, {2560, 1440}, {3024, 1694}, {1000, 1600}} {
+		for iconSize := uint8(SizeSmall); iconSize <= SizeLarge; iconSize++ {
+			c := newTestController()
+			c.W, c.H = size[0], size[1]
+			c.ControlPanel.SetDims(iconSize)
+			c.ShowLibraryController()
+			m := c.ControlPanel.dynamicPanel.(*MainMenu)
+			for page := MenuPageNone; page <= MenuPageSettings; page++ {
+				if page != MenuPageNone {
+					m.ShowPage(page)
+				}
+				panels := []*gui.Panel{m.menu, m.pageP}
+				if m.help != nil {
+					panels = append(panels, m.help.p)
+				}
+				for _, p := range panels {
+					if p == nil {
+						continue
+					}
+					if p.X < 0 || p.Y < 0 || p.X+p.SX > float64(c.W) || p.Y+p.SY > float64(c.H) {
+						t.Errorf("page %d is outside of the window %v: %v %v %v %v", page, size, p.X, p.Y, p.SX, p.SY)
+					}
+					if m.help != nil && p == m.help.p {
+						for _, text := range []*gui.Panel{m.help.gp, m.help.cp} {
+							last := text.Labels[len(text.Labels)-1].(*gui.MenuLabel)
+							if last.Y+last.FontSize > p.Y+p.SY {
+								t.Errorf("the help does not fit in %v", size)
+							}
+						}
+					}
+					for _, b := range p.Buttons {
+						if mb, ok := b.(*gui.MenuButton); ok && (mb.X < p.X || mb.X+mb.SX > p.X+p.SX || mb.Y < p.Y || mb.Y+mb.SY > p.Y+p.SY) {
+							t.Errorf("%s is outside of page %d in %v", mb.Text(), page, size)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// Pages should not jump around while switching between them.
+func TestMainMenuPagesAreAligned(t *testing.T) {
+	c := newTestController()
+	m := c.ControlPanel.dynamicPanel.(*MainMenu)
+	left := m.pagePanel().X + m.u*menuPageMargin
+	for page := MenuPageNewGame; page <= MenuPageSettings; page++ {
+		m.ShowPage(page)
+		p := m.pageP
+		if p == nil {
+			p = m.help.p
+		}
+		if e := m.pagePanel(); p.X != e.X || p.Y != e.Y || p.SX != e.SX || p.SY != e.SY {
+			t.Errorf("page %d is in a different place", page)
+		}
+	}
+	m.ShowPage(MenuPageHelp)
+	top := m.help.gp.Labels[0].(*gui.MenuLabel).Y
+	for i, p := range []*gui.Panel{m.help.gp, m.help.cp, m.help.ep} {
+		if l := p.Labels[0].(*gui.MenuLabel); l.X != left || l.Y != top || l.FontSize != m.u {
+			t.Errorf("the text of help page %d is at %v %v instead of %v %v", i, l.X, l.Y, left, top)
+		}
+	}
+}
+
+func TestMainMenuNewGame(t *testing.T) {
+	c := newTestController()
+	clickMenu(t, c, "New Game")
+	// The first row is the size of the map
+	clickMenu(t, c, "plus")
+	clickMenu(t, c, "Start Game")
+	if !c.Loading() {
+		t.Fatal("the map should be generated")
+	}
+	page := c.ControlPanel.dynamicPanel.(*MainMenu).page
+	clickMenu(t, c, "Settings")
+	if c.ControlPanel.dynamicPanel.(*MainMenu).page != page {
+		t.Error("the menu should not react while loading")
+	}
+	waitForMap(t, c)
+	if c.Map == nil || c.Map.SX != 150 || c.ControlPanel.dynamicPanel != nil {
+		t.Error("the game should start with a map of 150 fields")
+	}
+}
+
+func TestMainMenuLoad(t *testing.T) {
+	os.RemoveAll("saved")
+	defer os.RemoveAll("saved")
+	c := newTestController()
+	clickMenu(t, c, "Continue")
+	if c.Loading() {
+		t.Error("there is nothing to continue")
+	}
+	clickMenu(t, c, "Load Game")
+
+	os.Mkdir("saved", 0755)
+	now := time.Now()
+	for i := 0; i < 20; i++ {
+		name := filepath.Join("saved", fmt.Sprintf("game%d.mdvl", i))
+		ioutil.WriteFile(name, []byte("{}"), 0644)
+		os.Chtimes(name, now, now.Add(-time.Duration(i)*time.Hour))
+	}
+	ioutil.WriteFile(filepath.Join("saved", "example a.mdvl"), []byte("{}"), 0644)
+	games := SavedGames()
+	if len(games) != 21 || games[0].File != "game0.mdvl" || games[19].File != "game19.mdvl" || !games[20].Example {
+		t.Errorf("wrong order: %v", games)
+	}
+	c.ShowLibraryController()
+	clickMenu(t, c, "Load Game")
+	clickMenu(t, c, "Next")
+	clickMenu(t, c, "Next")
+	clickMenu(t, c, "example a")
+	if !c.Loading() {
+		t.Error("the game should be loading")
+	}
+	waitForMap(t, c)
+}
+
+func TestMainMenuSettings(t *testing.T) {
+	defer os.Remove("settings.json")
+	c := newTestController()
+	clickMenu(t, c, "Settings")
+	clickMenu(t, c, "Off")
+	if !c.ViewSettings.ShowHouseIcons || !LoadSettings().ShowHouseIcons {
+		t.Error("the setting should be on and saved")
+	}
+	c.KeyboardCallback(nil, glfw.KeyEscape, 0, glfw.Release, 0)
+	if c.ControlPanel.dynamicPanel.(*MainMenu).page != MenuPageNone {
+		t.Error("escape should close the page")
 	}
 }

@@ -7,12 +7,15 @@ import (
 	"medvil/model/building"
 	"medvil/model/economy"
 	"medvil/view/gui"
+	"strings"
 )
 
+// Pages of the help in the main menu
 const SplashPageGameplay = 0
 const SplashPageControls = 1
 const SplashPageEconomics = 2
 
+// Splash explains how to play the game.
 type Splash struct {
 	p            *gui.Panel
 	gp           *gui.Panel
@@ -21,53 +24,51 @@ type Splash struct {
 	selectedA    *artifacts.Artifact
 	controlPanel *ControlPanel
 	page         int
+	fontSize     float64
+	margin       float64
 }
 
 func (s *Splash) CaptureClick(x float64, y float64) {
 	s.p.CaptureClick(x, y)
-	if s.ep != nil {
+	if s.page == SplashPageEconomics {
 		s.ep.CaptureClick(x, y)
 	}
 }
 
 func (s *Splash) CaptureMove(x float64, y float64) {
 	s.p.CaptureMove(x, y)
-	if s.ep != nil {
+	if s.page == SplashPageEconomics {
 		s.ep.CaptureMove(x, y)
 	}
 }
 
-func (s *Splash) Setup(cp *ControlPanel, w, h int) {
-	px := float64(w) * 0.3
-	pw := float64(w) * 0.4
-	py := float64(h) * 0.15
-	ph := float64(h) * 0.7
-	p := &gui.Panel{X: px, Y: py, SX: pw, SY: ph}
-	p.AddButton(&gui.SimpleButton{
-		ButtonGUI: gui.ButtonGUI{Icon: "house", X: px + LargeIconS*0 + 24, Y: py + 24, SX: IconS, SY: IconS},
-		ClickImpl: func() { s.page = SplashPageGameplay },
-	})
-	p.AddButton(&gui.SimpleButton{
-		ButtonGUI: gui.ButtonGUI{Icon: "settings", X: px + LargeIconS*1 + 24, Y: py + 24, SX: IconS, SY: IconS},
-		ClickImpl: func() { s.page = SplashPageControls },
-	})
-	p.AddButton(&gui.SimpleButton{
-		ButtonGUI: gui.ButtonGUI{Icon: "barrel", X: px + LargeIconS*2 + 24, Y: py + 24, SX: IconS, SY: IconS},
-		ClickImpl: func() {
-			s.page = SplashPageEconomics
-			s.addEconomicsLabels(s.controlPanel, s.ep)
-		},
-	})
+// Setup adds the help to an empty page of the main menu.
+func (s *Splash) Setup(cp *ControlPanel, p *gui.Panel, fontSize float64) {
+	s.fontSize = fontSize
+	s.margin = fontSize * menuPageMargin
+	px, py, pw, ph := p.X, p.Y, p.SX, p.SY
+	for i, name := range []string{"Gameplay", "Controls", "Economy"} {
+		page := i
+		p.AddButton(&gui.MenuButton{
+			ButtonGUI: gui.ButtonGUI{X: px + s.margin + fontSize*11*float64(i), Y: py + fontSize*1.2, SX: fontSize * 10, SY: fontSize * 2.5},
+			Text:      text(name), FontSize: fontSize,
+			Highlight: func() bool { return s.page == page },
+			ClickImpl: func() {
+				s.page = page
+				if page == SplashPageEconomics {
+					s.addEconomicsLabels(s.controlPanel, s.ep)
+				}
+			},
+		})
+	}
 
-	spy := py + LargeIconD + 24
-	sph := ph - LargeIconD - 24
+	spy := py + fontSize*menuPageTop
+	sph := ph - fontSize*menuPageTop
 
 	{
-		cp := &gui.Panel{X: px, Y: spy, SX: pw, SY: sph}
-		cp.AddLargeTextLabel("Controls", px+24, spy+24)
+		cp := &gui.Panel{X: px, Y: spy, SX: pw, SY: sph, Style: gui.PanelStyleTransparent}
 		lines := []string{
 			"Keyboard",
-			"",
 			"- Move the camera with arrows or the A/S/D/W keys",
 			"- Rotate with Enter or Q/E",
 			"- Escape quits the game after saving to latest_autosave",
@@ -78,37 +79,36 @@ func (s *Splash) Setup(cp *ControlPanel, w, h int) {
 			"- You can click on any building to configure them.",
 			"- Any tile or person to view their status - but you can not directly control the citizens.",
 		}
-		AddLines(cp, lines, px+24, spy+24+LargeIconD)
+		s.addText(cp, lines)
 		s.cp = cp
 	}
 
 	{
-		gp := &gui.Panel{X: px, Y: spy, SX: pw, SY: sph}
-		gp.AddLargeTextLabel("Gameplay", px+24, spy+24)
+		gp := &gui.Panel{X: px, Y: spy, SX: pw, SY: sph, Style: gui.PanelStyleTransparent}
 		lines := []string{
-			"The purpose of the game is to expand your city while developing an increasingly complex economy.",
-			"You can create buildings, add people to them and configure their function.",
-			"You cannot control people directly, but you can observe how they feel and what are they doing.",
-			"Your population expands automatically until your buildings are full.",
+			"The purpose of the game is to expand your city while developing an increasingly complex economy. " +
+				"You can create buildings, add people to them and configure their function. " +
+				"You cannot control people directly, but you can observe how they feel and what are they doing. " +
+				"Your population expands automatically until your buildings are full.",
 			"",
 			"At first, build farms and configure them to be self sustaining by growing trees and vegetables.",
 			"",
-			"Second, build workshops and configure them to be butchers, mills, bakers or sew clothes.",
-			"At this stage your town can sustain a small population.",
+			"Second, build workshops and configure them to be butchers, mills, bakers or sew clothes. " +
+				"At this stage your town can sustain a small population.",
 			"",
-			"Third, mine rocks and clay so you can produce building materials with more complex workshops.",
-			"This will enable you expanding your town and your villagers can repair their buildings.",
+			"Third, mine rocks and clay so you can produce building materials with more complex workshops. " +
+				"This will enable you expanding your town and your villagers can repair their buildings.",
 			"",
-			"In the later stages of development, you can start mining silver to make vehicles.",
-			"Mining gold and minting coins increases your money supply, which is great when you are expanding.",
-			"You can also establish new towns and establish trade routes between them.",
+			"In the later stages of development, you can start mining silver to make vehicles. " +
+				"Mining gold and minting coins increases your money supply, which is great when you are expanding. " +
+				"You can also establish new towns and establish trade routes between them.",
 		}
-		AddLines(gp, lines, px+24, spy+24+LargeIconD)
+		s.addText(gp, lines)
 		s.gp = gp
 	}
 
 	{
-		ep := &gui.Panel{X: px, Y: spy, SX: pw, SY: sph}
+		ep := &gui.Panel{X: px, Y: spy, SX: pw, SY: sph, Style: gui.PanelStyleTransparent}
 		s.selectedA = artifacts.GetArtifact("bread")
 		s.addEconomicsLabels(cp, ep)
 		s.ep = ep
@@ -116,6 +116,34 @@ func (s *Splash) Setup(cp *ControlPanel, w, h int) {
 
 	s.p = p
 	s.controlPanel = cp
+}
+
+// addText adds text to the top of a page.
+func (s *Splash) addText(p *gui.Panel, lines []string) {
+	for i, line := range wrapLines(lines, (p.SX-s.margin*2)/s.fontSize) {
+		p.AddLabel(&gui.MenuLabel{X: p.X + s.margin, Y: p.Y + s.fontSize*(0.5+1.3*float64(i)), FontSize: s.fontSize, Lowercase: true, Text: text(line)})
+	}
+}
+
+// wrapLines breaks the lines that are wider than the given width, which is relative
+// to the size of the font.
+func wrapLines(lines []string, width float64) []string {
+	var result []string
+	for _, line := range lines {
+		current := ""
+		for _, word := range strings.Fields(line) {
+			if current != "" && gui.EstimateWidth(current+" "+word)*1.1 > width {
+				result = append(result, current)
+				current = word
+			} else if current == "" {
+				current = word
+			} else {
+				current += " " + word
+			}
+		}
+		result = append(result, current)
+	}
+	return result
 }
 
 func (s *Splash) Render(cv *canvas.Canvas) {
@@ -158,7 +186,7 @@ func setupWorkshopType(et *building.BuildingExtensionType, nodes map[string]*Eco
 }
 
 func (s *Splash) renderNodes(a *artifacts.Artifact, nodes map[string]*EconomicChainNode, i int, px, py float64) {
-	var x = s.ep.X + s.ep.SX - 24 - LargeIconD*2 - LargeIconD*2*float64(i)
+	var x = s.ep.X + s.ep.SX - s.margin - LargeIconD*2 - LargeIconD*2*float64(i)
 	var y = py
 	dy := s.ep.SY / math.Pow(2, float64(i))
 	if len(nodes[a.Name].Parents) > 0 {
@@ -196,16 +224,16 @@ func (s *Splash) renderNodes(a *artifacts.Artifact, nodes map[string]*EconomicCh
 
 func (s *Splash) addEconomicsLabels(cp *ControlPanel, p *gui.Panel) {
 	p.Clear()
-	p.AddLargeTextLabel("Economic production chain", p.X+24, p.Y+24)
+	s.addText(p, []string{"Click on a product to see how it is made."})
 	var nodes map[string]*EconomicChainNode = make(map[string]*EconomicChainNode)
 
 	var y = p.Y + 24 + LargeIconD
-	p.AddImageLabel("person", p.X+p.SX-24-LargeIconD*2, p.Y+24+LargeIconD, LargeIconS, LargeIconS, gui.ImageLabelStyleRegular)
+	p.AddImageLabel("person", p.X+p.SX-s.margin-LargeIconD*2, p.Y+24+LargeIconD, LargeIconS, LargeIconS, gui.ImageLabelStyleRegular)
 	y = y + LargeIconD
 	for _, aName := range []string{"vegetable", "fruit", "bread", "meat", "log", "textile", "leather", "beer", "medicine", "tools"} {
 		a := artifacts.GetArtifact(aName)
 		p.AddButton(&gui.SimpleButton{
-			ButtonGUI: gui.ButtonGUI{Icon: "artifacts/" + a.Name, X: p.X + p.SX - 24 - LargeIconD*2, Y: y, SX: IconS, SY: IconS},
+			ButtonGUI: gui.ButtonGUI{Icon: "artifacts/" + a.Name, X: p.X + p.SX - s.margin - LargeIconD*2, Y: y, SX: IconS, SY: IconS},
 			ClickImpl: func() {
 				s.selectedA = a
 				s.addEconomicsLabels(s.controlPanel, s.ep)
@@ -217,12 +245,12 @@ func (s *Splash) addEconomicsLabels(cp *ControlPanel, p *gui.Panel) {
 		y = y + float64(IconH)
 	}
 	y = p.Y + 24 + LargeIconD
-	p.AddImageLabel("house", p.X+p.SX-24-LargeIconD, y, LargeIconS, LargeIconS, gui.ImageLabelStyleRegular)
+	p.AddImageLabel("house", p.X+p.SX-s.margin-LargeIconD, y, LargeIconS, LargeIconS, gui.ImageLabelStyleRegular)
 	y = y + LargeIconD
 	for _, aName := range []string{"cube", "brick", "board", "tile", "thatch", "paper", "sword", "shield"} {
 		a := artifacts.GetArtifact(aName)
 		p.AddButton(&gui.SimpleButton{
-			ButtonGUI: gui.ButtonGUI{Icon: "artifacts/" + a.Name, X: p.X + p.SX - 24 - LargeIconD, Y: y, SX: IconS, SY: IconS},
+			ButtonGUI: gui.ButtonGUI{Icon: "artifacts/" + a.Name, X: p.X + p.SX - s.margin - LargeIconD, Y: y, SX: IconS, SY: IconS},
 			ClickImpl: func() {
 				s.selectedA = a
 				s.addEconomicsLabels(s.controlPanel, s.ep)
@@ -252,7 +280,7 @@ func (s *Splash) addEconomicsLabels(cp *ControlPanel, p *gui.Panel) {
 	setupWorkshopType(building.Cooker, nodes)
 
 	if s.page == SplashPageEconomics && s.selectedA != nil {
-		x := s.ep.X + s.ep.SX - 24 - LargeIconD*3
+		x := s.ep.X + s.ep.SX - s.margin - LargeIconD*3
 		y := s.ep.Y + s.ep.SY/2
 		s.ep.AddLabel(&gui.ImageLabel{Icon: "artifacts/" + s.selectedA.Name, X: x, Y: y, SX: IconS, SY: IconS,
 			Style: gui.ImageLabelStyleRegular, OnHoover: func() {

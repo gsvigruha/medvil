@@ -6,10 +6,9 @@ import (
 	"github.com/tfriedel6/canvas"
 	"io/ioutil"
 	"medvil/maps"
-	"medvil/model/stats"
 	"medvil/view/gui"
 	"path/filepath"
-	"strconv"
+	"sort"
 	"strings"
 	"time"
 )
@@ -82,20 +81,10 @@ func LibraryToControlPanel(cp *ControlPanel) {
 
 	p.AddLargeTextLabel("Load and save", 24, ControlPanelSY*0.45)
 
-	files, err := ioutil.ReadDir(filepath.FromSlash("saved/"))
-	if err != nil {
-		fmt.Println(err)
-	}
-
 	var savedGames []string
-	for _, file := range files {
-		if !file.IsDir() && filepath.Ext(file.Name()) == ".mdvl" {
-			savedGames = append(savedGames, file.Name())
-		}
-	}
-
 	var icons []string
-	for _, _ = range savedGames {
+	for _, game := range SavedGames() {
+		savedGames = append(savedGames, game.File)
 		icons = append(icons, "library")
 	}
 
@@ -191,56 +180,6 @@ func LibraryToControlPanel(cp *ControlPanel) {
 			cp.C.SaveSettings()
 		}})
 
-	if cp.C.Map == nil {
-		p.AddButton(&gui.SimpleButton{
-			ButtonGUI: gui.ButtonGUI{Icon: "icon_size", X: 24, Y: settingsTop + float64(IconH)*2, SX: IconS, SY: IconS, OnHoover: func() {
-				cp.HelperMessage("Adjust icon sizes", true)
-			}},
-			Highlight: func() bool { return cp.C.ViewSettings.Size == SizeAuto },
-			ClickImpl: func() {
-				cp.C.ViewSettings.Size = (cp.C.ViewSettings.Size + 1) % 4
-				cp.C.SaveSettings()
-				cp.SetupDims(cp.C.W, cp.C.H)
-				cp.C.ShowLibraryController()
-			}})
-		p.AddDynamicTextLabel(func() string { return IconSizeStr(cp.C.ViewSettings.Size) }, 24, settingsTop+float64(IconH)*3)
-		p.AddButton(&gui.SimpleButton{
-			ButtonGUI: gui.ButtonGUI{Icon: "size", X: 24 + float64(IconW), Y: settingsTop + float64(IconH)*2, SX: IconS, SY: IconS, OnHoover: func() {
-				cp.HelperMessage("Resolution: "+ResolutionStr(cp.C.ViewSettings.Resolution)+" (applied after restart)", true)
-			}},
-			Highlight: func() bool { return false },
-			ClickImpl: func() {
-				cp.C.ViewSettings.Resolution = (cp.C.ViewSettings.Resolution + 1) % 3
-				cp.C.SaveSettings()
-			}})
-		p.AddDynamicTextLabel(func() string { return ResolutionStr(cp.C.ViewSettings.Resolution) }, 24+float64(IconW)-gui.FontSize*0.4, settingsTop+float64(IconH)*3)
-		p.AddButton(&gui.SimpleButton{
-			ButtonGUI: gui.ButtonGUI{Icon: "screen", X: 24 + float64(IconW)*2, Y: settingsTop + float64(IconH)*2, SX: IconS, SY: IconS, OnHoover: func() {
-				cp.HelperMessage("Full screen (applied after restart)", true)
-			}},
-			Highlight: func() bool { return cp.C.ViewSettings.FullScreen },
-			ClickImpl: func() {
-				cp.C.ViewSettings.FullScreen = !cp.C.ViewSettings.FullScreen
-				cp.C.SaveSettings()
-			}})
-		p.AddButton(&gui.SimpleButton{
-			ButtonGUI: gui.ButtonGUI{Icon: "chart", X: 24 + float64(IconW)*3, Y: settingsTop + float64(IconH)*2, SX: IconS, SY: IconS, OnHoover: func() {
-				cp.HelperMessage("Chart history length", true)
-			}},
-			Highlight: func() bool { return false },
-			ClickImpl: func() {
-				if stats.MaxHistory == 120 {
-					stats.MaxHistory = 1200
-				} else if stats.MaxHistory == 1200 {
-					stats.MaxHistory = 2400
-				} else {
-					stats.MaxHistory = 120
-				}
-				cp.C.SaveSettings()
-			}})
-		p.AddDynamicTextLabel(func() string { return strconv.Itoa(stats.MaxHistory/12) + "Y" }, 24+float64(IconW)*3-gui.FontSize/2, settingsTop+float64(IconH)*3)
-	}
-
 	p.AddLargeTextLabel("Quit", 24, ControlPanelSY*0.85)
 	p.AddButton(&gui.SimpleButton{
 		ButtonGUI: gui.ButtonGUI{Icon: "cancel_gold", X: 24, Y: ControlPanelSY*0.85 + float64(IconH)/2, SX: IconS, SY: IconS,
@@ -261,6 +200,33 @@ func LibraryToControlPanel(cp *ControlPanel) {
 
 	cp.SetDynamicPanel(lc)
 	cp.C.KeyHandler = lc
+}
+
+type SavedGame struct {
+	File    string
+	Time    time.Time
+	Example bool
+}
+
+// SavedGames lists the games of the player starting with the latest, then the examples.
+func SavedGames() []SavedGame {
+	files, err := ioutil.ReadDir(filepath.FromSlash("saved/"))
+	if err != nil {
+		fmt.Println(err)
+	}
+	var games []SavedGame
+	for _, file := range files {
+		if !file.IsDir() && filepath.Ext(file.Name()) == ".mdvl" && file.Name() != ".mdvl" {
+			games = append(games, SavedGame{File: file.Name(), Time: file.ModTime(), Example: strings.HasPrefix(file.Name(), "example")})
+		}
+	}
+	sort.SliceStable(games, func(i, j int) bool {
+		if games[i].Example || games[j].Example {
+			return !games[i].Example && games[j].Example
+		}
+		return games[i].Time.After(games[j].Time)
+	})
+	return games
 }
 
 func GetLatestFile() string {

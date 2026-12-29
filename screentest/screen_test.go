@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 )
@@ -48,21 +49,39 @@ func TestScreen(t *testing.T) {
 
 func testMainMenu(t *testing.T) {
 	frames(t, settleFrames)
-	gameplay := checkScreen(t, "menu_gameplay")
-	clickButton(t, splash, "settings")
-	controls := checkScreen(t, "menu_controls")
-	if bytes.Equal(gameplay.Pix, controls.Pix) {
-		t.Error("the page did not change")
+	last := checkScreen(t, "menu")
+	for _, button := range []string{"New Game", "Load Game", "Settings", "How to Play", "Controls", "Economy", "artifacts/tools"} {
+		clickButton(t, dynamicPanel, button)
+		img := checkScreen(t, "menu_"+strings.ReplaceAll(filepath.Base(button), " ", "_"))
+		if bytes.Equal(last.Pix, img.Pix) {
+			t.Errorf("%s did not change the screen", button)
+		}
+		last = img
 	}
-	clickButton(t, splash, "barrel")
-	checkScreen(t, "menu_economics")
-	clickButton(t, splash, "artifacts/tools")
-	checkScreen(t, "menu_economics_tools")
-	clickButton(t, splash, "house")
+	press(t, glfw.KeyEscape)
+	checkScreen(t, "menu_closed")
+
+	// The open page follows the size of the window
+	wnd := game.Window.GetGLFWWindow()
+	w, h := 0, 0
+	onMain(t, func(*controller.Controller) { w, h = wnd.GetSize() })
+	clickButton(t, dynamicPanel, "How to Play")
+	for _, size := range [][2]int{{640, 360}, {w, h}} {
+		onMain(t, func(*controller.Controller) { wnd.SetSize(size[0], size[1]) })
+		waitFor(t, "the window is resized", func(c *controller.Controller) bool {
+			gw, gh := wnd.GetSize()
+			fbw, fbh := game.Window.FramebufferSize()
+			return gw == size[0] && gh == size[1] && c.W == fbw && c.H == fbh
+		})
+		checkScreen(t, "menu_resized")
+	}
+	press(t, glfw.KeyEscape)
 }
 
 func testNewGame(t *testing.T) {
-	clickButton(t, dynamicPanel, "plus")
+	clickButton(t, dynamicPanel, "New Game")
+	clickButton(t, dynamicPanel, "Start Game")
+	screenshot(t, "loading")
 	waitFor(t, "new game", func(c *controller.Controller) bool { return c.Map != nil })
 	checkScreen(t, "new_game")
 
@@ -391,7 +410,10 @@ func testSaveQuitLoad(t *testing.T) {
 	checkScreen(t, "menu_after_quit")
 
 	onMain(t, func(c *controller.Controller) { c.Paused = true })
-	loadGame(t, "screentest.mdvl")
+	clickButton(t, dynamicPanel, "Load Game")
+	checkScreen(t, "menu_load")
+	clickButton(t, dynamicPanel, "screentest")
+	waitFor(t, "the saved game is loaded", func(c *controller.Controller) bool { return c.Map != nil })
 	check(t, "the saved game is loaded", func(c *controller.Controller) bool {
 		return len(town(c).Constructions) == constructions && c.Map.Calendar.DaysElapsed() == days
 	})

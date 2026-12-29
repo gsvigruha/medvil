@@ -62,19 +62,6 @@ func ResolutionStr(r uint8) string {
 	return ""
 }
 
-func IconSizeStr(s uint8) string {
-	if s == SizeAuto {
-		return "A"
-	} else if s == SizeSmall {
-		return "S"
-	} else if s == SizeMedium {
-		return "M"
-	} else if s == SizeLarge {
-		return "L"
-	}
-	return ""
-}
-
 type ViewSettings struct {
 	ShowHouseIcons      bool
 	ShowAllocatedFields bool
@@ -228,9 +215,15 @@ func (c *Controller) ShowBuildingControllerForType(bt building.BuildingType) {
 	SetupBuildingsController(c.ControlPanel, bt)
 }
 
+// ShowLibraryController opens the panel to load and save games, or the main menu if
+// there is no game in progress.
 func (c *Controller) ShowLibraryController() {
 	c.Reset()
-	LibraryToControlPanel(c.ControlPanel)
+	if c.Map == nil {
+		MainMenuToControlPanel(c.ControlPanel)
+	} else {
+		LibraryToControlPanel(c.ControlPanel)
+	}
 }
 
 func (c *Controller) ShowMapController() {
@@ -282,7 +275,6 @@ func (c *Controller) Reset() {
 	c.KeyHandler = nil
 	c.ControlPanel.GetHelperPanel(true)
 	c.ControlPanel.SelectedHelperPanel.Clear()
-	c.ControlPanel.SetupSplash()
 }
 
 func (c *Controller) CaptureRenderedField(x, y float64) *renderer.RenderedField {
@@ -470,7 +462,6 @@ func Link(window Window, ctx *goglbackend.GLContext) *Controller {
 	controlPanel := &ControlPanel{}
 	c := &Controller{H: H, W: W, Window: window, ControlPanel: controlPanel, TimeSpeed: 1}
 	controlPanel.Setup(c, ctx)
-	controlPanel.SetupSplash()
 	wnd.SetKeyCallback(c.KeyboardCallback)
 	wnd.SetMouseButtonCallback(c.MouseButtonCallback)
 	wnd.SetCursorPosCallback(c.MouseMoveCallback)
@@ -560,6 +551,11 @@ func (c *Controller) startMapTask(create func() (*model.Map, error)) {
 	}()
 }
 
+// Loading returns true while a map is being loaded or generated.
+func (c *Controller) Loading() bool {
+	return c.pendingMap != nil
+}
+
 // takePendingMap returns the finished map, if there is any.
 func (c *Controller) takePendingMap() (mapResult, bool) {
 	select {
@@ -581,10 +577,9 @@ func (c *Controller) ApplyPendingMap() {
 	if result.err != nil {
 		log.Printf("Loading failed: %v", result.err)
 		if c.Map == nil {
-			// The load button closed the main menu
 			c.ShowLibraryController()
 		}
-		c.ControlPanel.SelectedHelperMessage("Could not load the game")
+		c.ControlPanel.SelectedHelperMessage("Could not start the game")
 		return
 	}
 	c.MapLock.Lock()

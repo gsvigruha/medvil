@@ -194,7 +194,6 @@ const (
 	topPanel     = "topPanel"
 	dynamicPanel = "dynamicPanel"
 	popup        = "popup"
-	splash       = "splash"
 )
 
 var panelType = reflect.TypeOf(&gui.Panel{})
@@ -215,13 +214,23 @@ func panels(c *controller.Controller, name string) []*gui.Panel {
 	for i := 0; i < v.Elem().NumField(); i++ {
 		if f := v.Elem().Field(i); f.Type() == panelType && !f.IsNil() {
 			result = append(result, asPanel(f))
+		} else if f.Kind() == reflect.Ptr && !f.IsNil() && f.Type().Elem().Name() == "Splash" {
+			// The help of the main menu
+			for j := 0; j < f.Elem().NumField(); j++ {
+				if g := f.Elem().Field(j); g.Type() == panelType && !g.IsNil() {
+					result = append(result, asPanel(g))
+				}
+			}
 		}
 	}
 	return result
 }
 
-// buttonPos returns the icon and the center of a button.
+// buttonPos returns the icon or the text, and the center of a button.
 func buttonPos(b gui.Button) (icon string, x, y float64) {
+	if mb, ok := b.(*gui.MenuButton); ok {
+		return mb.Text(), mb.X + mb.SX/2, mb.Y + mb.SY/2
+	}
 	v := reflect.Indirect(reflect.ValueOf(b))
 	for _, name := range []string{"ButtonGUI", "b"} {
 		if f := v.FieldByName(name); f.IsValid() {
@@ -233,7 +242,7 @@ func buttonPos(b gui.Button) (icon string, x, y float64) {
 	return "", 0, 0
 }
 
-// clickButton clicks on the first button with the given icon.
+// clickButton clicks on the first button with the given icon or text.
 func clickButton(t *testing.T, panel string, icon string) {
 	t.Helper()
 	var x, y float64

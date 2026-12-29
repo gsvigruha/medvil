@@ -3,6 +3,7 @@ package controller
 import (
 	"github.com/tfriedel6/canvas"
 	"github.com/tfriedel6/canvas/backend/goglbackend"
+	"math"
 	"medvil/model/building"
 	"medvil/view/gui"
 	"path/filepath"
@@ -40,7 +41,6 @@ type ControlPanel struct {
 	suggestion          *gui.Suggestion
 	suggestionCache     *gui.SuggestionCache
 	popup               *gui.Panel
-	splash              *Splash
 	C                   *Controller
 	buffer              *canvas.Canvas
 	HelperBuffer        *canvas.Canvas
@@ -217,6 +217,8 @@ func (p *ControlPanel) SetupDims(width, height int) {
 
 	if c.Map != nil {
 		p.GenerateButtons()
+	} else if menu, ok := p.dynamicPanel.(*MainMenu); ok {
+		menu.Setup()
 	}
 }
 
@@ -328,9 +330,6 @@ func (p *ControlPanel) CaptureClick(x, y float64) {
 	if p.popup != nil {
 		p.popup.CaptureClick(x, y)
 	}
-	if p.splash != nil {
-		p.splash.CaptureClick(x, y)
-	}
 }
 
 func (p *ControlPanel) CaptureMove(x, y float64) {
@@ -341,15 +340,13 @@ func (p *ControlPanel) CaptureMove(x, y float64) {
 	if p.popup != nil {
 		p.popup.CaptureMove(x, y)
 	}
-	if p.splash != nil {
-		p.splash.CaptureMove(x, y)
-	}
 }
 
 func (p *ControlPanel) Render(cv *canvas.Canvas, c *Controller) {
+	menu, isMenu := p.dynamicPanel.(*MainMenu)
 	if c.RenderCnt == 0 {
 		p.topPanel.Render(p.buffer)
-		if p.dynamicPanel != nil {
+		if p.dynamicPanel != nil && !isMenu {
 			p.dynamicPanel.Render(p.buffer)
 		}
 
@@ -366,15 +363,20 @@ func (p *ControlPanel) Render(cv *canvas.Canvas, c *Controller) {
 		}
 		p.GetSuggestion()
 	}
-	cv.DrawImage(p.buffer, 0, 0, ControlPanelSX, ControlPanelSY)
+	if isMenu {
+		menu.Render(cv)
+	} else {
+		cv.DrawImage(p.buffer, 0, 0, ControlPanelSX, ControlPanelSY)
+	}
 	if p.suggestion != nil && p.C.ViewSettings.ShowSuggestions {
 		p.suggestionCache.Render(cv, p.suggestion, LargeIconS, LargeIconD)
 	}
-	if p.splash != nil {
-		p.splash.Render(cv)
-	}
 	if !p.HelperPanel.IsEmpty() {
-		cv.DrawImage(p.HelperBuffer, c.X, c.Y, p.HelperPanel.SX, p.HelperPanel.SY)
+		x := c.X
+		if isMenu {
+			x = math.Min(x, float64(c.W)-p.HelperPanel.SX)
+		}
+		cv.DrawImage(p.HelperBuffer, x, c.Y, p.HelperPanel.SX, p.HelperPanel.SY)
 	}
 	if p.popup != nil {
 		p.popup.Render(cv)
@@ -495,13 +497,4 @@ func (p *ControlPanel) GetHelperSuggestions() *gui.Suggestion {
 		}
 	}
 	return nil
-}
-
-func (p *ControlPanel) SetupSplash() {
-	if p.C.Map == nil {
-		p.splash = &Splash{}
-		p.splash.Setup(p, p.C.W, p.C.H)
-	} else {
-		p.splash = nil
-	}
 }

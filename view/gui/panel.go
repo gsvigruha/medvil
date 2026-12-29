@@ -2,8 +2,13 @@ package gui
 
 import (
 	"github.com/tfriedel6/canvas"
+	"image/color"
 	"path/filepath"
 )
+
+const PanelStyleWood = 0
+const PanelStyleDark = 1
+const PanelStyleTransparent = 2
 
 type Panel struct {
 	X           float64
@@ -15,11 +20,20 @@ type Panel struct {
 	Panels      []*Panel
 	DropDowns   []*DropDown
 	SingleClick bool
+	Style       uint8
 }
 
 func (p *Panel) Render(cv *canvas.Canvas) {
-	cv.SetFillStyle(filepath.FromSlash("texture/wood.png"))
-	cv.FillRect(p.X, p.Y, p.SX, p.SY)
+	if p.Style == PanelStyleWood {
+		cv.SetFillStyle(filepath.FromSlash("texture/wood.png"))
+		cv.FillRect(p.X, p.Y, p.SX, p.SY)
+	} else if p.Style == PanelStyleDark {
+		cv.SetFillStyle(color.RGBA{R: 16, G: 10, B: 4, A: 228})
+		cv.FillRect(p.X, p.Y, p.SX, p.SY)
+		cv.SetStrokeStyle("#A85")
+		cv.SetLineWidth(2)
+		cv.StrokeRect(p.X, p.Y, p.SX, p.SY)
+	}
 	for i := range p.Panels {
 		p.Panels[i].Render(cv)
 	}
