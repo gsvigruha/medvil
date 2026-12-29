@@ -6,8 +6,11 @@ import (
 	"github.com/tfriedel6/canvas/backend/goglbackend"
 	"image/jpeg"
 	"medvil/controller"
+	"medvil/model/artifacts"
+	"medvil/model/building"
 	"medvil/model/economy"
 	"medvil/model/social"
+	"medvil/model/vehicles"
 	"medvil/view/gui"
 	"os"
 	"path/filepath"
@@ -80,6 +83,19 @@ func testScreenSizes(t *testing.T) {
 			c.Rate, c.Threshold = 90, 1000
 		}
 
+		mine := tw.Mines[0]
+		factory := &social.Factory{Household: copyHousehold(workshop.Household)}
+		for i, extension := range []*building.BuildingExtensionType{building.Deck, building.Workshop} {
+			factory.Household.Building.Plan.BaseShape[i][0] = &building.PlanUnits{Extension: &building.BuildingExtension{T: extension}}
+		}
+		tower := &social.Tower{Household: copyHousehold(workshop.Household)}
+		trader, expedition := newTrader(tw), newExpedition(tw)
+		factories, traders, expeditions := tw.Factories, tw.Townhall.Traders, tw.Townhall.Expeditions
+		defer func() { tw.Factories, tw.Townhall.Traders, tw.Townhall.Expeditions = factories, traders, expeditions }()
+		tw.Factories = []*social.Factory{factory}
+		tw.Townhall.Traders = []*social.Trader{trader}
+		tw.Townhall.Expeditions = []*social.Expedition{expedition}
+
 		for _, size := range screenSizes {
 			backend, err := goglbackend.NewOffscreen(size.w, size.h, false, ctx)
 			if err != nil {
@@ -93,7 +109,12 @@ func testScreenSizes(t *testing.T) {
 					c.Refresh()
 				}
 				c.RenderCnt = 0
-				game.Frame()
+				if c.Map == nil || c.ControlPanel.IsMenuOpen() {
+					game.Frame()
+				} else {
+					// The map is slow to render and it is not checked
+					c.ControlPanel.Render(cv, c)
+				}
 				problems := layoutProblems(c, cv)
 				for _, p := range problems {
 					t.Errorf("%dx%d (%s), %s: %s", size.w, size.h, size.name, name, p)
@@ -140,6 +161,12 @@ func testScreenSizes(t *testing.T) {
 				{"market", func() { controller.MarketplaceToControlPanel(c.ControlPanel, tw.Marketplace) }},
 				{"farm", func() { controller.FarmToControlPanel(c.ControlPanel, tw.Farms[0]) }},
 				{"workshop", func() { controller.WorkshopToControlPanel(c.ControlPanel, workshop) }},
+				{"mine", func() { controller.MineToControlPanel(c.ControlPanel, mine) }},
+				{"factory", func() { controller.FactoryToControlPanel(c.ControlPanel, factory) }},
+				{"tower", func() { controller.TowerToControlPanel(c.ControlPanel, tower) }},
+				{"trader", func() { controller.TraderToControlPanel(c.ControlPanel, trader) }},
+				{"expedition", func() { controller.ExpeditionToControlPanel(c.ControlPanel, expedition) }},
+				{"map", c.ShowMapController},
 			} {
 				c.Reset()
 				panel.open()
@@ -149,12 +176,66 @@ func testScreenSizes(t *testing.T) {
 					for i := 1; i < len(tabs); i++ {
 						tabs[i].Click()
 						draw(fmt.Sprintf("panel_townhall_%d", i+1))
+						if i >= 3 {
+							// Select the trader or the expedition
+							panels(c, dynamicPanel)[0].Panels[0].Buttons[0].Click()
+							draw(fmt.Sprintf("panel_townhall_%d_selected", i+1))
+						}
+					}
+				}
+				if panel.name == "map" {
+					for i := 0; i < 5; i++ {
+						panels(c, dynamicPanel)[0].Buttons[i].Click()
+						draw(fmt.Sprintf("panel_map_%d", i+1))
 					}
 				}
 			}
 			backend.Delete()
 		}
 	})
+}
+
+func copyHousehold(h *social.Household) *social.Household {
+	household, b := *h, *h.Building
+	household.Building = &b
+	return &household
+}
+
+// fullResources returns a few hundred of the first n products.
+func fullResources(n int) *artifacts.Resources {
+	r := &artifacts.Resources{}
+	r.Init(65000)
+	for _, a := range artifacts.All[:n] {
+		r.Artifacts[a] = 240
+	}
+	return r
+}
+
+func newTrader(tw *social.Town) *social.Trader {
+	h := tw.Workshops[0].Household
+	person := *h.People[0]
+	return &social.Trader{
+		Money: 99999, Person: &person, Vehicle: &vehicles.Vehicle{T: vehicles.TradingCart, Traveller: person.Traveller},
+		Resources: fullResources(7), SourceExchange: tw.Marketplace, TargetExchange: tw.Marketplace, Town: tw, Tasks: h.Tasks,
+	}
+}
+
+func newExpedition(tw *social.Town) *social.Expedition {
+	h := tw.Workshops[0].Household
+	e := &social.Expedition{
+		Name: "Tempestuous Maiden", Money: 99999, Vehicle: &vehicles.Vehicle{T: vehicles.ExpeditionBoat, Traveller: h.People[0].Traveller},
+		Resources: fullResources(len(artifacts.All)), StorageTarget: make(map[*artifacts.Artifact]int), Town: tw, Tasks: h.Tasks,
+	}
+	for _, a := range artifacts.All {
+		e.StorageTarget[a] = 240
+	}
+	for i := 0; i < 8; i++ {
+		e.IncTargetNumPeople()
+	}
+	for i := 0; i < int(e.TargetNumPeople); i++ {
+		e.People = append(e.People, h.People[0])
+	}
+	return e
 }
 
 // saveCanvas saves the left side of a canvas.
@@ -182,7 +263,11 @@ func (b box) inside(o box) bool {
 }
 
 func (b box) overlaps(o box) bool {
-	const e = 1.0
+	return b.overlapsBy(o, 1)
+}
+
+// overlapsBy returns true if the overlap is larger than e pixels.
+func (b box) overlapsBy(o box, e float64) bool {
 	return b.x1 < o.x2-e && o.x1 < b.x2-e && b.y1 < o.y2-e && o.y1 < b.y2-e
 }
 
@@ -205,9 +290,12 @@ func layoutProblems(c *controller.Controller, cv *canvas.Canvas) []string {
 	var check func(p *gui.Panel, texts, buttons *[]box)
 	check = func(p *gui.Panel, texts, buttons *[]box) {
 		for _, b := range p.Buttons {
-			if nb, ok := b.(*gui.NumberPanelButton); ok {
-				// The number is set when its buttons are rendered
-				nb.Render(cv)
+			// Some texts are set when the buttons next to them are rendered
+			switch b := b.(type) {
+			case *gui.NumberPanelButton:
+				b.Render(cv)
+			case controller.OrderButton:
+				b.Render(cv)
 			}
 		}
 		for _, l := range p.Labels {
@@ -229,6 +317,25 @@ func layoutProblems(c *controller.Controller, cv *canvas.Canvas) []string {
 					b = box{l.Icon, l.X + l.SX*0.27, l.Y + l.SY*0.52, l.X + l.SX*0.72, l.Y + l.SY*0.95}
 				}
 				*buttons = append(*buttons, b)
+			case *gui.DoubleImageLabel:
+				*buttons = append(*buttons, box{l.Icon, l.X, l.Y, l.X + l.SX, l.Y + l.SY})
+			case *gui.DynamicImageLabel:
+				*buttons = append(*buttons, box{l.Icon(), l.X, l.Y, l.X + l.SX, l.Y + l.SY})
+			case *gui.ScaleLabel:
+				*buttons = append(*buttons, box{l.Icon, l.X, l.Y, l.X + l.SX + l.ScaleW, l.Y + l.SY})
+			case controller.MapLabel:
+				w, h := imageSize(l)
+				*buttons = append(*buttons, box{"map", l.X, l.Y, l.X + w, l.Y + h})
+			case *controller.ChartsLabel:
+				w, h := imageSize(l)
+				*buttons = append(*buttons, box{"charts", 24, controller.ControlPanelSY * 0.6, 24 + w, controller.ControlPanelSY*0.6 + h})
+			case *gui.DynamicTextLabel:
+				if text := l.Text(); text != "" {
+					y := l.Y + (l.SY+gui.FontSize)/2
+					*texts = append(*texts, box{text, l.X + 8, y - gui.FontSize*0.75, l.X + 8 + width(gui.Font, gui.FontSize, text), y})
+				}
+			case *gui.HeadingLabel:
+				*texts = append(*texts, box{l.Text, l.X, l.Y - l.Size()*0.75, l.X + width(gui.MenuFont, l.Size(), l.Text), l.Y})
 			case *gui.TextLabel:
 				size := gui.FontSize
 				if l.Large {
@@ -276,24 +383,51 @@ func layoutProblems(c *controller.Controller, cv *canvas.Canvas) []string {
 	}
 	for _, name := range names {
 		ps := panels(c, name)
-		if !c.ControlPanel.IsMenuOpen() && len(ps) > 1 {
+		menu := c.ControlPanel.IsMenuOpen()
+		if name == dynamicPanel && c.ControlPanel.IsDynamicPanelType("TownhallController") {
 			// The first panel contains the selected tab
 			ps = ps[:1]
 		}
-		for _, p := range ps {
-			bounds := side
-			if c.ControlPanel.IsMenuOpen() {
-				bounds = box{"page", p.X, p.Y, p.X + p.SX, p.Y + p.SY}
-				if !bounds.inside(window) {
-					add("the page is outside of the window: %v", bounds)
-				}
+		// Pages of the menu are checked separately. The panels of a building are not,
+		// because they are next to each other.
+		groups := [][]*gui.Panel{ps}
+		if menu {
+			groups = nil
+			for _, p := range ps {
+				groups = append(groups, []*gui.Panel{p})
 			}
-			// Tabs cover each other, so panels are checked separately
+		}
+		for _, group := range groups {
+			bounds := side
 			var texts, buttons []box
-			check(p, &texts, &buttons)
+			for _, p := range group {
+				if menu {
+					bounds = box{"page", p.X, p.Y, p.X + p.SX, p.Y + p.SY}
+					if !bounds.inside(window) {
+						add("the page is outside of the window: %v", bounds)
+					}
+				}
+				check(p, &texts, &buttons)
+			}
 			for _, b := range append(append([]box{}, texts...), buttons...) {
 				if !b.inside(bounds) {
 					add("outside of the %s: %v", bounds.name, b)
+				}
+			}
+			for i, a := range buttons {
+				for _, b := range buttons[i+1:] {
+					if a.name == "person" || a.name == "blueprint" || b.name == "blueprint" {
+						// These have other icons on them
+						continue
+					}
+					if strings.HasPrefix(a.name, "tasks/") && strings.HasPrefix(b.name, "tasks/") {
+						// Icons are closer to each other if there are many tasks
+						continue
+					}
+					// The edges of icons are empty
+					if a.overlapsBy(b, 3) && a != b {
+						add("icons or buttons overlap: %v and %v", a, b)
+					}
 				}
 			}
 			for i, a := range texts {
@@ -308,6 +442,10 @@ func layoutProblems(c *controller.Controller, cv *canvas.Canvas) []string {
 						// Amounts are on the edge of the icons of goods
 						continue
 					}
+					if b.name == "time" {
+						// The time scale is on the button
+						continue
+					}
 					if a.overlaps(b) {
 						add("text covers an icon or button: %v and %v", a, b)
 					}
@@ -316,4 +454,10 @@ func layoutProblems(c *controller.Controller, cv *canvas.Canvas) []string {
 		}
 	}
 	return problems
+}
+
+// imageSize returns the size of the image of the map or the charts.
+func imageSize(l interface{}) (float64, float64) {
+	img := (*canvas.Canvas)(unsafe.Pointer(reflect.Indirect(reflect.ValueOf(l)).FieldByName("img").Pointer()))
+	return float64(img.Width()), float64(img.Height())
 }

@@ -2,7 +2,6 @@ package controller
 
 import (
 	"github.com/tfriedel6/canvas"
-	"image/color"
 	"medvil/view/gui"
 	"strconv"
 )
@@ -36,10 +35,10 @@ func (b LandUseButton) Click() {
 }
 
 func (b LandUseButton) Render(cv *canvas.Canvas) {
+	gui.DrawSlotIf(cv, b.b, b.luc.GetUseType() == b.useType)
 	b.b.Render(cv)
 	if b.luc.GetUseType() != b.useType {
-		cv.SetFillStyle(color.RGBA{R: 64, G: 0, B: 0, A: 128})
-		cv.FillRect(b.b.X, b.b.Y, IconS, IconS)
+		gui.DimSlot(cv, b.b)
 	}
 	if b.cnt > 0 {
 		cv.SetFillStyle("#FED")

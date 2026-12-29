@@ -33,7 +33,7 @@ func WorkshopToControlPanel(cp *ControlPanel, workshop *social.Workshop) {
 	wc := &WorkshopController{workshopPanel: wp, workshopSubPanel: wsp, householdPanel: hp, workshop: workshop, cp: cp}
 
 	hcy := HouseholdControllerGUIBottomY * ControlPanelSY
-	wp.AddTextLabel("Select manufacture", 24, hcy-IconS/4.0)
+	wp.AddHeading("Select manufacture", 24, hcy-IconS/4.0, ControlPanelSX-24)
 	tasks := economy.GetManufactureNames(workshop.Household.Building.Plan.GetExtensions())
 	wc.manufactureDropDown = &gui.DropDown{
 		X:        float64(24),
@@ -67,7 +67,7 @@ func WorkshopToControlPanel(cp *ControlPanel, workshop *social.Workshop) {
 	wc.UpdateSubPanel()
 
 	wp.AddButton(&gui.SimpleButton{
-		ButtonGUI: gui.ButtonGUI{Icon: "tasks/calculate", X: 24 + IconS + gui.FontSize*10 + LargeIconD, Y: hcy - gui.FontSize/2.0, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+		ButtonGUI: gui.ButtonGUI{Icon: "tasks/calculate", X: 24 + IconS + gui.FontSize*10 + LargeIconW, Y: hcy - gui.FontSize/2.0, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 			cp.HelperMessage("Optimize tasks based on profit using paper.", true)
 		}},
 		Highlight: func() bool { return workshop.AutoSwitch },

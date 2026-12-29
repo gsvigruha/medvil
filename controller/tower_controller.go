@@ -33,7 +33,7 @@ func TowerToControlPanel(cp *ControlPanel, tower *social.Tower) {
 	tc.UseType = military.MilitaryLandUseTypePatrol
 
 	hcy := HouseholdControllerGUIBottomY * ControlPanelSY
-	tp.AddTextLabel("Set patrol path", 24, hcy-IconS/4.0)
+	tp.AddHeading("Set patrol path", 24, hcy-IconS/4.0, ControlPanelSX-24)
 	tp.AddButton(&LandUseButton{
 		b:       gui.ButtonGUI{Icon: "artifacts/shield", X: float64(10), Y: hcy, SX: IconS, SY: IconS},
 		luc:     tc,

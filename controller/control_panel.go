@@ -3,6 +3,7 @@ package controller
 import (
 	"github.com/tfriedel6/canvas"
 	"github.com/tfriedel6/canvas/backend/goglbackend"
+	"image/color"
 	"math"
 	"medvil/model/building"
 	"medvil/view/gui"
@@ -57,16 +58,8 @@ func (b ControlPanelButton) Click() {
 }
 
 func (b ControlPanelButton) Render(cv *canvas.Canvas) {
-	if b.highlight == CPButtonHighlightSmall {
-		cv.SetFillStyle("#48C")
-		cv.FillRect(b.b.X, b.b.Y, b.b.SX, b.b.SY)
-	} else if b.highlight == CPButtonHighlightMedium {
-		cv.SetFillStyle("#69C")
-		cv.FillRect(b.b.X, b.b.Y, b.b.SX, b.b.SY)
-	} else if b.highlight == CPButtonHighlightLarge {
-		cv.SetFillStyle("#8AD")
-		cv.FillRect(b.b.X, b.b.Y, b.b.SX, b.b.SY)
-	}
+	// The slot is brighter if the game is faster
+	gui.DrawSlot(cv, b.b.X, b.b.Y, b.b.SX, b.b.SY, b.highlight)
 	b.b.Render(cv)
 }
 
@@ -154,33 +147,36 @@ func (p *ControlPanel) GetHelperPanel(clear bool) *gui.Panel {
 func (p *ControlPanel) SetDims(size uint8) {
 	c := p.C
 	if size == SizeSmall {
-		ControlPanelSX = 300.0
+		ControlPanelSX = 330.0
 		ControlPanelSY = float64(c.H)
 		IconS = 24.0
-		IconW = 30
+		IconW = 31
 		IconH = 30
 		LargeIconS = 36.0
-		LargeIconD = 40.0
+		LargeIconD = 41.0
+		LargeIconW = 41.0
 		gui.FontSize = 12.0
 		ScaleBuildingControllerElements(0.75)
 	} else if size == SizeMedium {
-		ControlPanelSX = 400.0
+		ControlPanelSX = 450.0
 		ControlPanelSY = float64(c.H)
 		IconS = 32.0
-		IconW = 40
+		IconW = 44
 		IconH = 40
 		LargeIconS = 48.0
-		LargeIconD = 52.0
+		LargeIconD = 59.0
+		LargeIconW = 59.0
 		gui.FontSize = 16.0
 		ScaleBuildingControllerElements(1.0)
 	} else if size == SizeLarge {
-		ControlPanelSX = 600.0
+		ControlPanelSX = 680.0
 		ControlPanelSY = float64(c.H)
 		IconS = 48.0
-		IconW = 60
+		IconW = 70
 		IconH = 60
 		LargeIconS = 72.0
-		LargeIconD = 80.0
+		LargeIconD = 93.0
+		LargeIconW = 93.0
 		gui.FontSize = 24.0
 		ScaleBuildingControllerElements(1.5)
 	}
@@ -240,6 +236,10 @@ func (p *ControlPanel) GenerateButtons() {
 	c := p.C
 	ih := 4.0
 	th := IconS/2 - gui.FontSize/2
+	p.topPanel.AddLabel(&gui.CustomImageLabel{RenderFn: func(cv *canvas.Canvas) {
+		cv.SetFillStyle(color.RGBA{R: 0, G: 0, B: 0, A: 112})
+		cv.FillRect(0, 0, ControlPanelSX, topBarSY())
+	}})
 	p.dateLabel = p.topPanel.AddTextLabel("", ControlPanelSX*0.01, th+gui.FontSize)
 	p.topPanel.AddImageLabel("coin", ControlPanelSX*0.25, ih, IconS, IconS, gui.ImageLabelStyleRegular)
 	p.moneyLabel = p.topPanel.AddTextLabel("", ControlPanelSX*0.25+IconS, th+gui.FontSize)
@@ -250,9 +250,9 @@ func (p *ControlPanel) GenerateButtons() {
 	p.topPanel.AddImageLabel("house", ControlPanelSX*0.85, ih, IconS, IconS, gui.ImageLabelStyleRegular)
 	p.buildingsLabel = p.topPanel.AddTextLabel("", ControlPanelSX*0.85+IconS, th+gui.FontSize)
 
-	iconTop := 15 + IconS
+	iconTop := firstRowTop()
 	p.topPanel.AddButton(&gui.SimpleButton{
-		ButtonGUI: gui.ButtonGUI{Icon: "house", X: float64(24 + LargeIconD*0), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+		ButtonGUI: gui.ButtonGUI{Icon: "house", X: float64(24 + LargeIconW*0), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 			p.HelperMessage("Create buildings like farms or workshops", true)
 		}},
 		Highlight: func() bool { return p.IsBuildingType() },
@@ -281,37 +281,37 @@ func (p *ControlPanel) GenerateButtons() {
 			}
 		}})
 	p.topPanel.AddButton(&gui.SimpleButton{
-		ButtonGUI: gui.ButtonGUI{Icon: "infra", X: float64(24 + LargeIconD*1), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+		ButtonGUI: gui.ButtonGUI{Icon: "infra", X: float64(24 + LargeIconW*1), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 			p.HelperMessage("Create infrastructure like roads or walls", true)
 		}},
 		Highlight: func() bool { return p.IsInfraType() },
 		ClickImpl: func() { c.ShowInfraController() }})
 	p.topPanel.AddButton(&gui.SimpleButton{
-		ButtonGUI: gui.ButtonGUI{Icon: "demolish", X: float64(24 + LargeIconD*2), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+		ButtonGUI: gui.ButtonGUI{Icon: "demolish", X: float64(24 + LargeIconW*2), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 			p.HelperMessage("Demolish buildings, roads or walls", true)
 		},
 			Disabled: func() bool { return c.GetActiveTownhall() == nil }},
 		Highlight: func() bool { return p.IsDynamicPanelType("DemolishController") },
 		ClickImpl: func() { c.ShowDemolishController() }})
 	p.topPanel.AddButton(&gui.SimpleButton{
-		ButtonGUI: gui.ButtonGUI{Icon: "map", X: float64(24 + LargeIconD*3), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+		ButtonGUI: gui.ButtonGUI{Icon: "map", X: float64(24 + LargeIconW*3), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 			p.HelperMessage("View map and charts", true)
 		}},
 		Highlight: func() bool { return p.IsDynamicPanelType("MapController") },
 		ClickImpl: func() { c.ShowMapController() }})
 	p.topPanel.AddButton(&gui.SimpleButton{
-		ButtonGUI: gui.ButtonGUI{Icon: "library", X: float64(24 + LargeIconD*4), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+		ButtonGUI: gui.ButtonGUI{Icon: "library", X: float64(24 + LargeIconW*4), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 			p.HelperMessage("Menu", true)
 		}},
 		Highlight: func() bool { return p.IsMenuOpen() },
 		ClickImpl: func() { c.ShowMenu() }})
 	p.topPanel.AddButton(&ControlPanelButton{
-		b: gui.ButtonGUI{Icon: "cancel", X: float64(24 + LargeIconD*5), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+		b: gui.ButtonGUI{Icon: "cancel", X: float64(24 + LargeIconW*5), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 			p.HelperMessage("Cancel", true)
 		}},
 		c: c, action: CPActionCancel})
 	p.timeButton = &ControlPanelButton{
-		b: gui.ButtonGUI{Icon: "time", X: float64(24 + LargeIconD*6), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+		b: gui.ButtonGUI{Icon: "time", X: float64(24 + LargeIconW*6), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 			p.HelperMessage("Speed up / pause game", true)
 		}},
 		c: c, action: CPActionTimeScaleChange, highlight: CPButtonHighlightSmall}
@@ -355,6 +355,8 @@ func (p *ControlPanel) Render(cv *canvas.Canvas, c *Controller) {
 		if p.dynamicPanel != nil && !isMenu {
 			p.dynamicPanel.Render(p.buffer)
 		}
+
+		gui.DrawPanelFrame(p.buffer, ControlPanelSX, ControlPanelSY, topBarSY())
 
 		if !p.HelperPanel.IsEmpty() {
 			p.HelperBuffer.SetFillStyle(filepath.FromSlash("texture/wood.png"))
@@ -460,42 +462,42 @@ func (p *ControlPanel) GetHelperSuggestions() *gui.Suggestion {
 		if len(p.C.Map.Countries[0].Towns[0].Farms) == 0 && len(p.C.Map.Countries[0].Towns[0].Constructions) == 0 {
 			return &gui.Suggestion{
 				Message: "Build farms. Your town needs farms to produce\nfood or logs.",
-				Icon:    "farm", X: float64(24 + LargeIconD*1), Y: IconS + 15 + LargeIconD/2.0,
+				Icon:    "farm", X: float64(24 + LargeIconW*1), Y: firstRowTop() + LargeIconD/2.0,
 			}
 		} else if len(p.C.Map.Countries[0].Towns[0].Workshops) == 0 && len(p.C.Map.Countries[0].Towns[0].Constructions) == 0 {
 			return &gui.Suggestion{
 				Message: "Build workshops. Workshops can turn raw materials\ninto food or other goods like building materials.",
-				Icon:    "workshop", X: float64(24 + LargeIconD*1), Y: IconS + 15 + LargeIconD/2.0,
+				Icon:    "workshop", X: float64(24 + LargeIconW*1), Y: firstRowTop() + LargeIconD/2.0,
 			}
 		} else if len(p.C.Map.Countries[0].Towns[0].Mines) == 0 && len(p.C.Map.Countries[0].Towns[0].Constructions) == 0 {
 			return &gui.Suggestion{
 				Message: "Build mines to get metals and raw building materials.\nClay and stone are used to produce bricks for roads and houses.\nGold is used as a currency, iron is needed for weapons and vehicles.",
-				Icon:    "mine", X: float64(24 + LargeIconD*1), Y: IconS + 15 + LargeIconD/2.0,
+				Icon:    "mine", X: float64(24 + LargeIconW*1), Y: firstRowTop() + LargeIconD/2.0,
 			}
 		} else if len(p.C.Map.Countries[0].Towns[0].Roads) == 0 && len(p.C.Map.Countries[0].Towns[0].Constructions) == 0 {
 			return &gui.Suggestion{
 				Message: "Build roads and bridges to make commuting faster for your\n villagers. This will make your economy more efficient.\nHowever, roads need to be maintained by the townhall.",
-				Icon:    "infra/cobble_road", X: float64(24 + LargeIconD*2), Y: IconS + 15 + LargeIconD/2.0,
+				Icon:    "infra/cobble_road", X: float64(24 + LargeIconW*2), Y: firstRowTop() + LargeIconD/2.0,
 			}
 		} else if len(p.C.Map.Countries[0].Towns[0].Factories) == 0 && len(p.C.Map.Countries[0].Towns[0].Constructions) == 0 {
 			return &gui.Suggestion{
 				Message: "Build factories to create vehicles. Vehicles make it more\nefficient for your villagers to transport goods to and\nfrom the market. They can also be used to create traders\n and to launch expeditions.",
-				Icon:    "factory", X: float64(24 + LargeIconD*1), Y: IconS + 15 + LargeIconD/2.0,
+				Icon:    "factory", X: float64(24 + LargeIconW*1), Y: firstRowTop() + LargeIconD/2.0,
 			}
 		} else if len(p.C.Map.Countries[0].Towns) == 1 && p.C.Map.Countries[0].Towns[0].Stats.Global.People > 80 {
 			return &gui.Suggestion{
 				Message: "Establish a new town by building a new townhall.\nYou can extract materials from distant lands and trade.",
-				Icon:    "townhall", X: float64(24 + LargeIconD*1), Y: IconS + 15 + LargeIconD/2.0,
+				Icon:    "townhall", X: float64(24 + LargeIconW*1), Y: firstRowTop() + LargeIconD/2.0,
 			}
 		} else if p.C.GetActiveTownhall() != nil && p.C.GetActiveTownhall().Household.Town.Marketplace == nil && len(p.C.GetActiveTownhall().Household.Town.Constructions) == 0 {
 			return &gui.Suggestion{
 				Message: "Build a marketplace for your new town. The villagers need a place\nto trade goods with each other.",
-				Icon:    "market", X: float64(24 + LargeIconD*1), Y: IconS + 15 + LargeIconD/2.0,
+				Icon:    "market", X: float64(24 + LargeIconW*1), Y: firstRowTop() + LargeIconD/2.0,
 			}
 		} else if len(p.C.Map.Countries[0].Towns[0].Towers) == 0 && len(p.C.Map.Countries[0].Towns[0].Constructions) == 0 {
 			return &gui.Suggestion{
 				Message: "Build towers and walls to protect your town from the outlaws.\nThey live in small villages with wooden buildings and\nsteal your crops if you build too close to them.",
-				Icon:    "tower", X: float64(24 + LargeIconD*1), Y: IconS + 15 + LargeIconD/2.0,
+				Icon:    "tower", X: float64(24 + LargeIconW*1), Y: firstRowTop() + LargeIconD/2.0,
 			}
 		}
 	}

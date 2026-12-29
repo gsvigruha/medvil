@@ -34,13 +34,13 @@ func FieldToControlPanel(cp *ControlPanel, f *navigation.Field) {
 	p.AddTextureLabel("terrain/"+f.Terrain.T.Name, 24, FieldGUIY*ControlPanelSY, LargeIconS, LargeIconS)
 	if f.Deposit != nil {
 		p.AddImageLabel("terrain/"+f.Deposit.T.Name, 24, FieldGUIY*ControlPanelSY+LargeIconD, LargeIconS, LargeIconS, gui.ImageLabelStyleRegular)
-		p.AddTextLabel(artifactQStr(f.Deposit.Q)+" "+f.Deposit.T.A.Name, 24+LargeIconD, FieldGUIY*ControlPanelSY+LargeIconD+LargeIconS/2)
+		p.AddTextLabel(artifactQStr(f.Deposit.Q)+" "+f.Deposit.T.A.Name, 24+LargeIconW, FieldGUIY*ControlPanelSY+LargeIconD+LargeIconS/2)
 	} else {
 		if f.Plantable(false) {
-			p.AddTextLabel("Tree soil quality: "+treeDeathRateStr(cp.C.Map.TreeDeathRate(f))+"%", 24+LargeIconD, FieldGUIY*ControlPanelSY+LargeIconS*0.8)
+			p.AddTextLabel("Tree soil quality: "+treeDeathRateStr(cp.C.Map.TreeDeathRate(f))+"%", 24+LargeIconW, FieldGUIY*ControlPanelSY+LargeIconS*0.8)
 		}
 		if f.Arable() {
-			p.AddTextLabel("Plant soil quality: "+plantDeathRateStr(cp.C.Map.PlantDeathRate(f))+"%", 24+LargeIconD, FieldGUIY*ControlPanelSY+LargeIconS*0.4)
+			p.AddTextLabel("Plant soil quality: "+plantDeathRateStr(cp.C.Map.PlantDeathRate(f))+"%", 24+LargeIconW, FieldGUIY*ControlPanelSY+LargeIconS*0.4)
 		}
 	}
 	if f.Plant != nil {
@@ -53,7 +53,7 @@ func FieldToControlPanel(cp *ControlPanel, f *navigation.Field) {
 				}
 			}})
 		}
-		p.AddTextLabel(strconv.Itoa(int(f.Plant.AgeYears(cp.C.Map.Calendar)))+" years", 24+LargeIconD, FieldGUIY*ControlPanelSY+LargeIconD+LargeIconD/2)
+		p.AddTextLabel(strconv.Itoa(int(f.Plant.AgeYears(cp.C.Map.Calendar)))+" years", 24+LargeIconW, FieldGUIY*ControlPanelSY+LargeIconD+LargeIconD/2)
 	}
 	if f.Animal != nil {
 		p.AddLabel(&gui.CustomImageLabel{RenderFn: func(cv *canvas.Canvas) {
@@ -61,7 +61,7 @@ func FieldToControlPanel(cp *ControlPanel, f *navigation.Field) {
 				cv.DrawImage(filepath.FromSlash("texture/terrain/"+f.Animal.T.Name+"_0.png"), 24, FieldGUIY*ControlPanelSY+LargeIconD, LargeIconS, LargeIconS)
 			}
 		}})
-		p.AddTextLabel(strconv.Itoa(int(f.Animal.AgeYears(cp.C.Map.Calendar)))+" years", 24+LargeIconD, FieldGUIY*ControlPanelSY+LargeIconD+LargeIconS/2)
+		p.AddTextLabel(strconv.Itoa(int(f.Animal.AgeYears(cp.C.Map.Calendar)))+" years", 24+LargeIconW, FieldGUIY*ControlPanelSY+LargeIconD+LargeIconS/2)
 	}
 	if f.Road != nil && !f.Road.Construction {
 		if f.Road.Broken {
@@ -69,7 +69,7 @@ func FieldToControlPanel(cp *ControlPanel, f *navigation.Field) {
 		} else {
 			p.AddTextureLabel("infra/"+f.Road.T.Name, 24, FieldGUIY*ControlPanelSY+LargeIconD*2, LargeIconS, LargeIconS)
 		}
-		p.AddTextLabel(f.Road.T.DisplayName+", Speed: "+strconv.FormatFloat(f.GetSpeed(), 'f', -1, 64), 24+LargeIconD, FieldGUIY*ControlPanelSY+LargeIconD*2+LargeIconS/2)
+		p.AddTextLabel(f.Road.T.DisplayName+", Speed: "+strconv.FormatFloat(f.GetSpeed(), 'f', -1, 64), 24+LargeIconW, FieldGUIY*ControlPanelSY+LargeIconD*2+LargeIconS/2)
 	}
 	var aI = 0
 	for a, q := range f.Terrain.Resources.Artifacts {

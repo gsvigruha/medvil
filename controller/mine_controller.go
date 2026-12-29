@@ -32,9 +32,9 @@ func MineToControlPanel(cp *ControlPanel, mine *social.Mine) {
 	mc := &MineController{householdPanel: hp, minePanel: mp, mine: mine, UseType: economy.MineFieldUseTypeNone, cp: cp}
 
 	hcy := HouseholdControllerGUIBottomY * ControlPanelSY
-	mp.AddTextLabel("Pick deposits to mine", 24, hcy-IconS/4.0)
+	mp.AddHeading("Pick deposits to mine", 24, hcy-IconS/4.0, ControlPanelSX-24)
 	mp.AddButton(&LandUseButton{
-		b:       gui.ButtonGUI{Icon: "cancel", X: float64(24), Y: hcy + float64(IconH), SX: IconS, SY: IconS},
+		b:       gui.ButtonGUI{Icon: "cancel", X: float64(24), Y: hcy + float64(IconW), SX: IconS, SY: IconS},
 		luc:     mc,
 		useType: economy.MineFieldUseTypeNone,
 		cp:      cp,
@@ -71,7 +71,7 @@ func MineToControlPanel(cp *ControlPanel, mine *social.Mine) {
 	mc.RefreshLandUseButtons()
 
 	mp.AddButton(&gui.SimpleButton{
-		ButtonGUI: gui.ButtonGUI{Icon: "tasks/calculate", X: 24 + IconS + gui.FontSize*10 + LargeIconD, Y: hcy - gui.FontSize/2.0, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
+		ButtonGUI: gui.ButtonGUI{Icon: "tasks/calculate", X: 24 + IconS + gui.FontSize*10 + LargeIconW, Y: hcy - gui.FontSize/2.0, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 			cp.HelperMessage("Optimize tasks based on profit using paper.", true)
 		}},
 		Highlight: func() bool { return mine.AutoSwitch },

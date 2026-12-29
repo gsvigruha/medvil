@@ -86,6 +86,12 @@ func testNewGame(t *testing.T) {
 	waitFor(t, "new game", func(c *controller.Controller) bool { return c.Map != nil })
 	checkScreen(t, "new_game")
 
+	// There is no history yet for the charts
+	onMain(t, func(c *controller.Controller) { c.Map.Countries[0].History.Elements = nil })
+	clickButton(t, topPanel, "map")
+	checkScreen(t, "new_game_map")
+	clickButton(t, topPanel, "cancel")
+
 	s := saveState(t)
 	s.expect("width", s.num(s.root(), "SX"), 100)
 	s.expect("columns", len(s.list(s.root(), "Fields")), 100)
@@ -138,11 +144,7 @@ func testMap(t *testing.T) {
 	var left, top, fieldSize float64
 	var townX, townY int
 	onMain(t, func(c *controller.Controller) {
-		size := controller.ControlPanelSX - 48
-		if size > controller.ControlPanelSY*0.3 {
-			size = controller.ControlPanelSY * 0.3
-		}
-		left, top, fieldSize = 24, controller.ControlPanelSY*0.15, size/float64(c.Map.SX)
+		left, top, fieldSize = controller.MapArea(c.Map)
 		townX, townY = c.CenterX, c.CenterY
 	})
 	for _, target := range [][2]int{{5, 5}, {townX, townY}} {

@@ -15,15 +15,27 @@ type MapLabel struct {
 	cp  *ControlPanel
 	m   *model.Map
 	img *canvas.Canvas
+	X   float64
+	Y   float64
 	d   float64
 }
 
+// MapArea is where the map is on the control panel, and the size of a field on it.
+func MapArea(m *model.Map) (x, y, d float64) {
+	y = secondRowTop()
+	space := ControlPanelSY*0.5 - y - math.Max(LargeIconD-LargeIconS, 10)
+	d = math.Min((ControlPanelSX-48)/float64(m.SX), space/float64(m.SY))
+	x = (ControlPanelSX - d*float64(m.SX)) / 2
+	return x, y, d
+}
+
 func (l MapLabel) Render(cv *canvas.Canvas) {
-	cv.DrawImage(l.img, 24, ControlPanelSY*0.15, float64(l.img.Width()), float64(l.img.Height()))
+	cv.DrawImage(l.img, l.X, l.Y, float64(l.img.Width()), float64(l.img.Height()))
+	gui.DrawImageFrame(cv, l.X, l.Y, float64(l.img.Width()), float64(l.img.Height()))
 	cv.SetLineWidth(2)
 	cv.SetStrokeStyle("#D00")
-	x := float64(l.cp.C.CenterX)*l.d + 24
-	y := float64(l.cp.C.CenterY)*l.d + ControlPanelSY*0.15
+	x := float64(l.cp.C.CenterX)*l.d + l.X
+	y := float64(l.cp.C.CenterY)*l.d + l.Y
 	cv.BeginPath()
 	cv.Arc(x, y, l.d*12, 0, math.Pi*2.0, true)
 	cv.ClosePath()
@@ -31,9 +43,9 @@ func (l MapLabel) Render(cv *canvas.Canvas) {
 }
 
 func (l MapLabel) CaptureClick(x float64, y float64) {
-	if x >= 24 && x <= float64(24+l.img.Width()) && y >= ControlPanelSY*0.15 && y <= ControlPanelSY*0.15+float64(l.img.Height()) {
-		l.cp.C.CenterX = int((x - 24) / l.d)
-		l.cp.C.CenterY = int((y - ControlPanelSY*0.15) / l.d)
+	if x >= l.X && x < l.X+l.d*float64(l.m.SX) && y >= l.Y && y < l.Y+l.d*float64(l.m.SY) {
+		l.cp.C.CenterX = int((x - l.X) / l.d)
+		l.cp.C.CenterY = int((y - l.Y) / l.d)
 	}
 }
 
@@ -65,12 +77,8 @@ func (mc *MapController) GetHelperSuggestions() *gui.Suggestion {
 func MapToControlPanel(cp *ControlPanel) {
 	p := &gui.Panel{X: 0, Y: ControlPanelDynamicPanelTop, SX: ControlPanelSX, SY: HouseholdControllerSY}
 	mc := &MapController{p: p}
-	var sx = ControlPanelSX - 48
-	if sx > ControlPanelSY*0.3 {
-		sx = ControlPanelSY * 0.3
-	}
-	d := sx / float64(cp.C.Map.SX)
-	offscreen, _ := goglbackend.NewOffscreen(int(sx), int(sx)*int(cp.C.Map.SY)/int(cp.C.Map.SX), true, cp.C.ctx)
+	mapX, mapY, d := MapArea(cp.C.Map)
+	offscreen, _ := goglbackend.NewOffscreen(int(d*float64(cp.C.Map.SX)), int(d*float64(cp.C.Map.SY)), true, cp.C.ctx)
 	cv := canvas.New(offscreen)
 	for i, fields := range cp.C.Map.Fields {
 		for j, field := range fields {
@@ -114,7 +122,7 @@ func MapToControlPanel(cp *ControlPanel) {
 			}
 		}
 	}
-	mb := MapLabel{cp: cp, m: cp.C.Map, img: cv, d: d}
+	mb := MapLabel{cp: cp, m: cp.C.Map, img: cv, X: mapX, Y: mapY, d: d}
 	p.AddLabel(mb)
 
 	DrawStats(cp, p)

@@ -15,7 +15,7 @@ import (
 
 const IconRowMax = 9
 
-var PersonGUIY = 0.175
+var PersonGUIY = 0.185
 var ArtifactsGUIY = 0.425
 var TaskGUIY = 0.6
 
@@ -94,7 +94,7 @@ func titleX() float64 {
 
 // titleY is the bottom of the title, which has to be above the icons on small screens.
 func titleY() float64 {
-	return math.Min(LargeIconD*2+float64(IconH)+24, PersonGUIY*ControlPanelSY-1)
+	return math.Min(secondRowTop()+LargeIconS+gui.FontSize+6, PersonGUIY*ControlPanelSY-1)
 }
 
 func HouseholdToControlPanel(cp *ControlPanel, p *gui.Panel, h *social.Household, name string) {
@@ -112,7 +112,7 @@ func HouseholdToControlPanel(cp *ControlPanel, p *gui.Panel, h *social.Household
 		space := ControlPanelSX - float64(utf8.RuneCountInString(title))*gui.FontSize*0.5
 		x = math.Max(x, math.Min(arrow, space))
 	}
-	p.AddTextLabel(title, x, titleY())
+	p.AddHeading(title, x, titleY(), 0)
 
 	for i, person := range h.People {
 		PersonToPanel(cp, p, i, person, piw, PersonGUIY*ControlPanelSY)
@@ -143,7 +143,7 @@ func HouseholdToControlPanel(cp *ControlPanel, p *gui.Panel, h *social.Household
 		func(scaleStr string) {
 			cp.HelperMessage("Storage full: "+scaleStr, false)
 		})
-	p.AddTextLabel("Goods", 24, ArtifactsGUIY*ControlPanelSY-IconS/4.0)
+	p.AddHeading("Goods", 24, ArtifactsGUIY*ControlPanelSY-IconS/4.0, ControlPanelSX-24)
 	var aI = 2
 	for _, a := range artifacts.All {
 		if q, ok := h.Resources.Artifacts[a]; ok {
@@ -152,7 +152,7 @@ func HouseholdToControlPanel(cp *ControlPanel, p *gui.Panel, h *social.Household
 		}
 	}
 
-	p.AddTextLabel("Tasks ("+strconv.Itoa(len(h.Tasks))+")", 24, TaskGUIY*ControlPanelSY-IconS/4.0)
+	p.AddHeading("Tasks ("+strconv.Itoa(len(h.Tasks))+")", 24, TaskGUIY*ControlPanelSY-IconS/4.0, ControlPanelSX-24)
 	tiw, tirm := taskIconW(h)
 	for i, task := range h.Tasks {
 		if i >= MaxNumTasks {
@@ -160,7 +160,7 @@ func HouseholdToControlPanel(cp *ControlPanel, p *gui.Panel, h *social.Household
 		}
 		TaskToControlPanel(cp, p, i%tirm, TaskGUIY*ControlPanelSY+float64(i/tirm*IconH), task, tiw)
 	}
-	p.AddTextLabel("Vehicles", 24, VehicleGUIY*ControlPanelSY-IconS/4.0)
+	p.AddHeading("Vehicles", 24, VehicleGUIY*ControlPanelSY-IconS/4.0, ControlPanelSX-24)
 	p.AddButton(&gui.SimpleButton{
 		ButtonGUI: gui.ButtonGUI{Icon: "vehicles/boat", X: 24, Y: VehicleGUIY * ControlPanelSY, SX: IconS, SY: IconS, OnHoover: func() {
 			cp.HelperMessage("Start or stop using boats and waterways", true)
