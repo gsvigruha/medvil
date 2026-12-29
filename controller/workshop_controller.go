@@ -83,21 +83,24 @@ func (wc *WorkshopController) UpdateSubPanel() {
 	if wc.workshop.Manufacture != nil {
 		mp := wc.workshop.Household.Town.Marketplace
 		priceY := hcy + LargeIconD + float64(IconH) + IconS - gui.FontSize/2.0
-		inputCost := int(mp.Price(wc.workshop.Manufacture.Inputs))
-		outputCost := int(mp.Price(wc.workshop.Manufacture.Outputs))
 
 		var aI = 0
-		wc.workshopSubPanel.AddTextLabel("$"+strconv.Itoa(inputCost), 24, priceY)
 		for _, a := range wc.workshop.Manufacture.Inputs {
 			ArtifactsToControlPanel(wc.cp, wc.workshopSubPanel, aI, a.A, a.Quantity, hcy+LargeIconD)
 			aI++
 		}
 		wc.workshopSubPanel.AddImageLabel("arrow", float64(24+aI*IconW), hcy+LargeIconD, IconS, IconS, gui.ImageLabelStyleRegular)
 		aI++
-		wc.workshopSubPanel.AddTextLabel("$"+strconv.Itoa(outputCost), 24+float64(IconW*aI), priceY)
+		if mp != nil {
+			// There are no prices if the marketplace is demolished
+			inputCost := int(mp.Price(wc.workshop.Manufacture.Inputs))
+			outputCost := int(mp.Price(wc.workshop.Manufacture.Outputs))
+			wc.workshopSubPanel.AddTextLabel("$"+strconv.Itoa(inputCost), 24, priceY)
+			wc.workshopSubPanel.AddTextLabel("$"+strconv.Itoa(outputCost), 24+float64(IconW*aI), priceY)
 
-		profitStr := float64(outputCost)/float64(inputCost)*100 - 100.0
-		wc.workshopSubPanel.AddTextLabel(strconv.FormatFloat(profitStr, 'f', 0, 32)+"% profit", 24+float64(IconW)*(float64(aI)+1.5), priceY)
+			profitStr := float64(outputCost)/float64(inputCost)*100 - 100.0
+			wc.workshopSubPanel.AddTextLabel(strconv.FormatFloat(profitStr, 'f', 0, 32)+"% profit", 24+float64(IconW)*(float64(aI)+1.5), priceY)
+		}
 		for _, a := range wc.workshop.Manufacture.Outputs {
 			ArtifactsToControlPanel(wc.cp, wc.workshopSubPanel, aI, a.A, a.Quantity, hcy+LargeIconD)
 			aI++

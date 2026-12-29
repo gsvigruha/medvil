@@ -13,7 +13,6 @@ import (
 	"medvil/model/navigation"
 	"medvil/model/social"
 	"medvil/renderer"
-	"medvil/view/gui"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -58,19 +57,6 @@ func ResolutionStr(r uint8) string {
 		return "FHD"
 	} else if r == ResolutionQHD {
 		return "QHD"
-	}
-	return ""
-}
-
-func IconSizeStr(s uint8) string {
-	if s == SizeAuto {
-		return "A"
-	} else if s == SizeSmall {
-		return "S"
-	} else if s == SizeMedium {
-		return "M"
-	} else if s == SizeLarge {
-		return "L"
 	}
 	return ""
 }
@@ -186,23 +172,16 @@ func (c *Controller) KeyboardCallback(wnd *glfw.Window, key glfw.Key, code int, 
 			CPActionTimeScaleChange(c)
 		}
 		if key == glfw.KeyL {
-			c.Load(GetLatestFile())
-		}
-		if key == glfw.KeyEscape {
-			c.Paused = true
-			c.ControlPanel.popup = gui.CreatePopup("Do you want to quit your game?", float64(c.W), float64(c.H), LargeIconS,
-				func() {
-					c.Paused = false
-					c.ControlPanel.popup = nil
-					c.QuitGame()
-				},
-				func() {
-					c.Paused = false
-					c.ControlPanel.popup = nil
-				})
+			if file := GetLatestFile(); file != "" {
+				c.ShowMenu()
+				c.Load(file)
+			}
 		}
 	}
 	if action == glfw.Release {
+		if key == glfw.KeyEscape {
+			c.ShowMenu()
+		}
 		if key == glfw.KeyUp || key == glfw.KeyW {
 			c.DY = 0
 		}
@@ -228,9 +207,12 @@ func (c *Controller) ShowBuildingControllerForType(bt building.BuildingType) {
 	SetupBuildingsController(c.ControlPanel, bt)
 }
 
-func (c *Controller) ShowLibraryController() {
+// ShowMenu opens the main menu, or the menu of the current game.
+func (c *Controller) ShowMenu() {
 	c.Reset()
-	LibraryToControlPanel(c.ControlPanel)
+	// The menu gets the keys, so the map has to stop scrolling now
+	c.DX, c.DY = 0, 0
+	MainMenuToControlPanel(c.ControlPanel)
 }
 
 func (c *Controller) ShowMapController() {
@@ -282,7 +264,6 @@ func (c *Controller) Reset() {
 	c.KeyHandler = nil
 	c.ControlPanel.GetHelperPanel(true)
 	c.ControlPanel.SelectedHelperPanel.Clear()
-	c.ControlPanel.SetupSplash()
 }
 
 func (c *Controller) CaptureRenderedField(x, y float64) *renderer.RenderedField {
@@ -296,6 +277,9 @@ func (c *Controller) CaptureRenderedField(x, y float64) *renderer.RenderedField 
 }
 
 func (c *Controller) GetActiveFields() []navigation.FieldWithContext {
+	if c.ControlPanel.IsMenuOpen() {
+		return nil
+	}
 	if c.ClickHandler != nil {
 		rf := c.CaptureRenderedField(c.X, c.Y)
 		if rf != nil {
@@ -321,8 +305,9 @@ func (c *Controller) GetActiveFields() []navigation.FieldWithContext {
 func (c *Controller) MouseButtonCallback(wnd *glfw.Window, button glfw.MouseButton, action glfw.Action, mod glfw.ModifierKey) {
 	if action == glfw.Press && button == glfw.MouseButton1 {
 		c.RenderCnt = MaxRenderCnt
+		menu := c.ControlPanel.IsMenuOpen()
 		c.ControlPanel.CaptureClick(c.X, c.Y)
-		if c.Map == nil {
+		if c.Map == nil || menu {
 			return
 		}
 		if c.X < ControlPanelSX {
@@ -470,7 +455,6 @@ func Link(window Window, ctx *goglbackend.GLContext) *Controller {
 	controlPanel := &ControlPanel{}
 	c := &Controller{H: H, W: W, Window: window, ControlPanel: controlPanel, TimeSpeed: 1}
 	controlPanel.Setup(c, ctx)
-	controlPanel.SetupSplash()
 	wnd.SetKeyCallback(c.KeyboardCallback)
 	wnd.SetMouseButtonCallback(c.MouseButtonCallback)
 	wnd.SetCursorPosCallback(c.MouseMoveCallback)
@@ -521,13 +505,13 @@ func (c *Controller) Save(fileName string) bool {
 // QuitGame saves and closes the current game. The game stays open if it could not
 // be saved.
 func (c *Controller) QuitGame() {
-	saved := c.Save("latest_autosave.mdvl")
+	saved := c.Save(autosaveFile)
 	if saved {
 		c.Map = nil
 		// These buttons only work if there is a map
 		c.ControlPanel.topPanel.Clear()
 	}
-	c.ShowLibraryController()
+	c.ShowMenu()
 	if !saved {
 		c.ControlPanel.SelectedHelperMessage("Could not save the game")
 	}
@@ -560,6 +544,11 @@ func (c *Controller) startMapTask(create func() (*model.Map, error)) {
 	}()
 }
 
+// Loading returns true while a map is being loaded or generated.
+func (c *Controller) Loading() bool {
+	return c.pendingMap != nil
+}
+
 // takePendingMap returns the finished map, if there is any.
 func (c *Controller) takePendingMap() (mapResult, bool) {
 	select {
@@ -580,11 +569,10 @@ func (c *Controller) ApplyPendingMap() {
 	}
 	if result.err != nil {
 		log.Printf("Loading failed: %v", result.err)
-		if c.Map == nil {
-			// The load button closed the main menu
-			c.ShowLibraryController()
+		if !c.ControlPanel.IsMenuOpen() {
+			c.ShowMenu()
 		}
-		c.ControlPanel.SelectedHelperMessage("Could not load the game")
+		c.ControlPanel.SelectedHelperMessage("Could not start the game")
 		return
 	}
 	c.MapLock.Lock()

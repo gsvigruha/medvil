@@ -9,7 +9,6 @@ import (
 	"medvil/controller"
 	"medvil/view"
 	"os"
-	"path/filepath"
 	"strconv"
 	"time"
 )
@@ -49,7 +48,7 @@ func New(title string) (*App, error) {
 
 	c := controller.Link(wnd, ctx)
 	c.ViewSettings = *viewSettings
-	controller.LibraryToControlPanel(c.ControlPanel)
+	c.ShowMenu()
 	return &App{Window: wnd, Canvas: cv, Controller: c, ic: ic}, nil
 }
 
@@ -79,7 +78,7 @@ func (a *App) Frame() {
 		}
 		a.lastStep = start
 
-		if !c.Paused {
+		if !c.Paused && !c.ControlPanel.IsMenuOpen() {
 			for i := 0; i < c.TimeSpeed; i++ {
 				c.MapLock.Lock()
 				c.Map.Calendar.Tick()
@@ -100,7 +99,6 @@ func (a *App) Frame() {
 	} else {
 		c.ControlPanel.HelperPanel.Clear()
 		c.ControlPanel.CaptureMove(c.X, c.Y)
-		cv.DrawImage(filepath.FromSlash("icon/gui/background.png"), controller.ControlPanelSX, 0, float64(cv.Width())-controller.ControlPanelSX, float64(cv.Height()))
 		c.ControlPanel.Render(cv, c)
 	}
 	c.RenderTick()
