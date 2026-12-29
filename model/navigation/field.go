@@ -13,7 +13,7 @@ type Location struct {
 }
 
 func (l *Location) Check(pe PathElement) bool {
-	return *l == pe.GetLocation()
+	return pe != nil && *l == pe.GetLocation()
 }
 
 func (l *Location) DestHint() (uint16, uint16, bool) {

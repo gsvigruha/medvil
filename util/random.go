@@ -4,6 +4,8 @@ import (
 	"math/rand"
 )
 
+// RandomIndexWeighted picks a random index in proportion to the weights. It
+// returns -1 only if there are no weights.
 func RandomIndexWeighted(weights []float64) int {
 	var sum = 0.0
 	for _, w := range weights {
@@ -17,6 +19,6 @@ func RandomIndexWeighted(weights []float64) int {
 			return i
 		}
 	}
-	// Should not happen
-	return -1
+	// Reached if there are no weights, or if some of them are not finite
+	return len(weights) - 1
 }

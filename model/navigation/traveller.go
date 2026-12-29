@@ -1,8 +1,10 @@
 package navigation
 
 import (
+	"log"
 	"math/rand"
 	"medvil/model/building"
+	"runtime/debug"
 	"strconv"
 )
 
@@ -139,7 +141,7 @@ func (t *Traveller) MoveLeft(stayInField bool, m IMap) {
 func (t *Traveller) MoveRight(stayInField bool, m IMap) {
 	if t.PX < MaxPX {
 		t.PX++
-	} else if !stayInField {
+	} else if !stayInField && m.GetField(t.FX+1, t.FY) != nil {
 		m.GetField(t.FX, t.FY).UnregisterTraveller(t)
 		t.PX = 0
 		t.FX++
@@ -165,7 +167,7 @@ func (t *Traveller) MoveUp(stayInField bool, m IMap) {
 func (t *Traveller) MoveDown(stayInField bool, m IMap) {
 	if t.PY < MaxPY {
 		t.PY++
-	} else if !stayInField {
+	} else if !stayInField && m.GetField(t.FX, t.FY+1) != nil {
 		m.GetField(t.FX, t.FY).UnregisterTraveller(t)
 		t.PY = 0
 		t.FY++
@@ -220,7 +222,7 @@ func (t *Traveller) Move(m IMap) {
 		}
 	}
 	for i := 0; i < steps; i++ {
-		if t.PathComp.Path != nil {
+		if t.PathComp.Path != nil && len(t.PathComp.Path.P) > 0 {
 			pe := t.PathComp.Path.P[0]
 			l := pe.GetLocation()
 			var dirToLane uint8 = DirectionNone
@@ -295,16 +297,29 @@ func (t *Traveller) IsAtDestination(dest Destination) bool {
 	return dest.Check(t.PathComp.PE)
 }
 
+// safeShortPath computes a path on a background goroutine. The map keeps changing
+// while it runs, and an unrecovered panic there would kill the whole game, so
+// failures are treated as "no path found" and the traveller tries again later.
+func safeShortPath(m IMap, start Location, dest Destination, pathType PathType) (path *Path) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("Path computation failed: %v\n%s", r, debug.Stack())
+			path = nil
+		}
+	}()
+	return m.ShortPath(start, dest, pathType)
+}
+
 func (t *Traveller) EnsurePath(dest Destination, m IMap) (bool, bool) {
 	if t.PathComp.Path == nil || !dest.Check(t.PathComp.Path.LastElement()) {
 		if t.PathComp.pc == nil {
-			t.PathComp.pc = make(chan *Path)
+			t.PathComp.pc = make(chan *Path, 1)
 		}
 		if !t.PathComp.computing {
 			t.PathComp.computing = true
-			go func(c chan *Path) {
-				c <- m.ShortPath(Location{X: t.FX, Y: t.FY, Z: t.FZ}, dest, t.PathType())
-			}(t.PathComp.pc)
+			go func(c chan *Path, start Location, pathType PathType) {
+				c <- safeShortPath(m, start, dest, pathType)
+			}(t.PathComp.pc, Location{X: t.FX, Y: t.FY, Z: t.FZ}, t.PathType())
 		} else {
 			select {
 			case t.PathComp.Path = <-t.PathComp.pc:

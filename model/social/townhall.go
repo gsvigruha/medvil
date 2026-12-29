@@ -130,6 +130,9 @@ func (t *Townhall) FieldWithinDistance(field *navigation.Field) bool {
 }
 
 func (t *Townhall) getTraderDestField(trader *Trader, m navigation.IMap) *navigation.Field {
+	if t.Household.Town.Marketplace == nil {
+		return nil
+	}
 	hf := t.Household.RandomField(m, trader.Vehicle.T.BuildingCheckFn)
 	dest := &navigation.BuildingDestination{B: t.Household.Town.Marketplace.Building, ET: trader.Vehicle.T.BuildingExtensionType}
 	if hf != nil {

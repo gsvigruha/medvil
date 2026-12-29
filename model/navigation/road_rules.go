@@ -53,6 +53,14 @@ func SetRoadConnectionsForNeighbors(m IMap, f *Field) {
 	}
 }
 
+// openDoor adds a door to a wall of the unit. Units have no wall on sides where
+// they are connected to another unit of the same building.
+func openDoor(unit *building.BuildingUnit, dir uint8) {
+	if int(dir) < len(unit.Walls) && unit.Walls[dir] != nil {
+		unit.Walls[dir].Door = true
+	}
+}
+
 func SetRoadConnections(m IMap, f *Field) {
 	for i := uint8(0); i < 4; i++ {
 		d := DirectionOrthogonalXY[i]
@@ -71,7 +79,7 @@ func SetRoadConnections(m IMap, f *Field) {
 				if b.Plan.BuildingType != building.BuildingTypeWall && b.Plan.BuildingType != building.BuildingTypeGate && b.Plan.BuildingType != building.BuildingTypeMarket {
 					if unit, ok := of.Building.BuildingComponents[0].(*building.BuildingUnit); ok {
 						i2 := building.OppDir(i)
-						unit.Walls[i2].Door = true
+						openDoor(unit, i2)
 					}
 				}
 			}
@@ -84,7 +92,7 @@ func SetRoadConnections(m IMap, f *Field) {
 			f.Road.CornerConnections[i] = true
 			of.Road.CornerConnections[(i+2)%4] = true
 		}
-		if !of.Building.Empty() {
+		if of != nil && !of.Building.Empty() {
 			f.Road.CornerConnections[i] = true
 		}
 	}
@@ -97,7 +105,7 @@ func setWallConnectionsForFields(f *Field, of *Field, dir uint8) {
 		ofH := len(of.Building.BuildingComponents)
 		if len(f.Building.BuildingComponents) > ofH {
 			if unit, ok := f.Building.BuildingComponents[ofH-1].(*building.BuildingUnit); ok {
-				unit.Walls[dir].Door = true
+				openDoor(unit, dir)
 				for i := range unit.Walls {
 					if unit.Walls[i] != nil {
 						unit.Walls[i].Windows = building.WindowTypePlain
@@ -116,12 +124,12 @@ func SetWallConnections(m IMap, f *Field) {
 			if of.Building.Empty() {
 				if f.Building.GetBuilding().Plan.BuildingType == building.BuildingTypeTower {
 					if unit, ok := f.Building.BuildingComponents[0].(*building.BuildingUnit); ok {
-						unit.Walls[i].Door = true
+						openDoor(unit, i)
 					}
 				} else if f.Building.GetBuilding().Plan.BuildingType != building.BuildingTypeWall && f.Building.GetBuilding().Plan.BuildingType != building.BuildingTypeGate {
 					if f.Building.GetBuilding().Direction == i {
 						if unit, ok := f.Building.BuildingComponents[0].(*building.BuildingUnit); ok {
-							unit.Walls[i].Door = true
+							openDoor(unit, i)
 						}
 					}
 				}
@@ -150,7 +158,7 @@ func SetBuildingDeck(m IMap, f *Field, of *Field, d int) {
 			b.Plan.BaseShape[i][j] = &building.PlanUnits{Extension: &building.BuildingExtension{T: building.Deck}}
 			f.Building.BuildingComponents = b.ToBuildingUnits(uint8(i), uint8(j), false)
 			if unit, ok := of.Building.BuildingComponents[0].(*building.BuildingUnit); ok && unit.Walls != nil && len(unit.Walls) == 4 {
-				unit.Walls[(d+2)%4].Door = true
+				openDoor(unit, uint8((d+2)%4))
 			}
 		}
 	}

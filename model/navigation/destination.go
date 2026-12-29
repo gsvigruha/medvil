@@ -30,7 +30,7 @@ func (bd *BuildingDestination) Check(pe PathElement) bool {
 		}
 	}
 	if f, ok := pe.(*Field); ok {
-		if f.Building.GetBuilding() == bd.B {
+		if f != nil && !f.Building.Empty() && f.Building.GetBuilding() == bd.B {
 			return bd.extensionMatch(f.Building.BuildingComponents[0])
 		}
 	}
@@ -38,6 +38,9 @@ func (bd *BuildingDestination) Check(pe PathElement) bool {
 }
 
 func (bd *BuildingDestination) DestHint() (uint16, uint16, bool) {
+	if bd.B == nil {
+		return 0, 0, false
+	}
 	return bd.B.X, bd.B.Y, true
 }
 
@@ -46,6 +49,9 @@ type TravellerDestination struct {
 }
 
 func (td *TravellerDestination) Check(pe PathElement) bool {
+	if pe == nil {
+		return false
+	}
 	return pe.GetLocation().X == td.T.FX && pe.GetLocation().Y == td.T.FY && pe.GetLocation().Z == td.T.FZ
 }
 

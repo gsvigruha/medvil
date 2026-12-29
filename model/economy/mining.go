@@ -105,7 +105,10 @@ func (t *MiningTask) Motion() uint8 {
 }
 
 func (t *MiningTask) Description() string {
-	return "Mine " + MineUseTypeArtifact(t.UseType).Name
+	if a := MineUseTypeArtifact(t.UseType); a != nil {
+		return "Mine " + a.Name
+	}
+	return "Mine"
 }
 
 func MineUseTypeArtifact(useType uint8) *artifacts.Artifact {

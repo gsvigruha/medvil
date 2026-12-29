@@ -12,7 +12,6 @@ const TerraformTaskMaxProgress = 30 * 24
 
 type TerraformTask struct {
 	TaskBase
-	M        navigation.IMap
 	F        *navigation.Field
 	T        uint8
 	Progress uint16
@@ -29,9 +28,9 @@ func (t *TerraformTask) Complete(m navigation.IMap, tool bool) bool {
 	} else {
 		switch t.T {
 		case TerraformTaskTypeLevelForBuilding:
-			navigation.LevelFieldForBuilding(t.F, t.M)
+			navigation.LevelFieldForBuilding(t.F, m)
 		case TerraformTaskTypeLevelForRoad:
-			navigation.LevelFieldForRoad(t.F, t.M)
+			navigation.LevelFieldForRoad(t.F, m)
 		}
 		t.F.Construction = false
 		return true

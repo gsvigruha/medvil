@@ -80,7 +80,7 @@ func (b InfraBuildButton) Enabled() bool {
 }
 
 func (ic *InfraController) CheckField(c *Controller, rf *renderer.RenderedField) bool {
-	if !c.ActiveSupplier.FieldWithinDistance(rf.F) {
+	if c.ActiveSupplier == nil || !c.ActiveSupplier.FieldWithinDistance(rf.F) {
 		return false
 	}
 	if ic.it == InfraTypeDirtRoad {

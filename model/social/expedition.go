@@ -501,7 +501,6 @@ func (e *Expedition) CreateLevelingTask(f *navigation.Field, taskType uint8, m n
 		f.Construction = true
 		e.AddTask(&economy.TerraformTask{
 			F: f,
-			M: m,
 			T: taskType,
 		})
 	}

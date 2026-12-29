@@ -45,6 +45,9 @@ func BuildingsConnectedWithWater(b1, b2 *building.Building, m navigation.IMap) b
 }
 
 func CombineExchangeTasks(h Home, mp *Marketplace, m navigation.IMap) {
+	if mp == nil {
+		return
+	}
 	waterOk := h.GetBuilding() == nil || (BuildingsConnectedWithWater(h.GetBuilding(), mp.Building, m) && h.IsBoatEnabled())
 	var vehicle *vehicles.Vehicle
 	var buildingCheckFn = navigation.Field.BuildingNonExtension
@@ -71,11 +74,21 @@ func CombineExchangeTasks(h Home, mp *Marketplace, m navigation.IMap) {
 				buildingExtension = building.NonExtension
 				maxVolume = ExchangeTaskMaxVolumePedestrian
 			}
-			var hf navigation.Destination = h.RandomField(m, buildingCheckFn)
-			if h.IsHomeVehicle() {
+			var hf navigation.Destination
+			if f := h.RandomField(m, buildingCheckFn); f != nil {
+				hf = f
+			}
+			if h.IsHomeVehicle() && vehicle != nil {
 				hf = &navigation.TravellerDestination{T: vehicle.Traveller}
 			} else if vehicle != nil && vehicle.Parking != nil {
 				hf = vehicle.Parking
+			}
+			if hf == nil {
+				// No field to start from, try again later
+				if vehicle != nil {
+					vehicle.SetInUse(false)
+				}
+				return
 			}
 			et = &economy.ExchangeTask{
 				HomeD:           hf,

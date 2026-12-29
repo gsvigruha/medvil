@@ -5,13 +5,17 @@ import (
 	"fmt"
 	"io/ioutil"
 	"log"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strconv"
 )
 
 const Version = "0.1"
 
-func Serialize(o interface{}, file string) {
+// Serialize saves the object graph. It writes to a temporary file first, so a
+// failed save never destroys the previous one.
+func Serialize(o interface{}, file string) error {
 	var writer bytes.Buffer
 	var objects map[string]interface{} = make(map[string]interface{})
 	CollectObjects(o, objects)
@@ -29,10 +33,19 @@ func Serialize(o interface{}, file string) {
 		SerializeObject(obj, &writer)
 	}
 	writer.WriteString("}")
-	err := ioutil.WriteFile(file, writer.Bytes(), 0644)
-	if err != nil {
-		log.Fatal(err)
+	if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
+		return err
 	}
+	tmpFile := file + ".tmp"
+	if err := ioutil.WriteFile(tmpFile, writer.Bytes(), 0644); err != nil {
+		os.Remove(tmpFile)
+		return err
+	}
+	if err := os.Rename(tmpFile, file); err != nil {
+		os.Remove(tmpFile)
+		return err
+	}
+	return nil
 }
 
 func StaticType(t reflect.Type) bool {
@@ -55,6 +68,10 @@ func StaticType(t reflect.Type) bool {
 }
 
 func SerializeObject(o interface{}, writer *bytes.Buffer) {
+	if o == nil {
+		writer.WriteString("null")
+		return
+	}
 	t := reflect.TypeOf(o)
 	v := reflect.ValueOf(o)
 	switch t.Kind() {
@@ -73,7 +90,8 @@ func SerializeObject(o interface{}, writer *bytes.Buffer) {
 		writer.WriteString("{")
 		var first bool = true
 		for _, key := range v.MapKeys() {
-			if t.Kind() != reflect.Ptr || (!key.IsNil() && key.Interface() != nil) {
+			// Nil keys have no JSON representation, they would make the file invalid
+			if (key.Kind() != reflect.Ptr && key.Kind() != reflect.Interface) || !key.IsNil() {
 				if !first {
 					writer.WriteString(", ")
 				}
@@ -148,6 +166,9 @@ func SerializeObject(o interface{}, writer *bytes.Buffer) {
 }
 
 func CollectObjects(o interface{}, objects map[string]interface{}) {
+	if o == nil {
+		return
+	}
 	t := reflect.TypeOf(o)
 	v := reflect.ValueOf(o)
 	switch t.Kind() {

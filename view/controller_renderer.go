@@ -12,6 +12,9 @@ func RenderActiveFields(cv *canvas.Canvas, transparent bool, c *controller.Contr
 	fields := c.GetActiveFields()
 	if fields != nil {
 		for _, f := range fields {
+			if f == nil || f.Field() == nil {
+				continue
+			}
 			for _, rf := range c.RenderedFields {
 				if rf.F.X == f.Field().X && rf.F.Y == f.Field().Y {
 					if f.Context() == "blocked" {

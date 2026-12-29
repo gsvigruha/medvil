@@ -2,32 +2,39 @@ package maps
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/ioutil"
 	"log"
 	"medvil/model"
-	"os"
 	"reflect"
 	"strconv"
 )
 
-func Deserialize(file string) interface{} {
-	jsonFile, err := os.Open(file)
+// Deserialize loads a saved game. Missing, corrupt or incomplete files are
+// reported as errors.
+func Deserialize(file string) (result *model.Map, err error) {
+	byteValue, err := ioutil.ReadFile(file)
 	if err != nil {
-		panic(err)
-	}
-	defer jsonFile.Close()
-	byteValue, err := ioutil.ReadAll(jsonFile)
-	if err != nil {
-		panic(err)
+		return nil, err
 	}
 	var jsonData map[string]json.RawMessage
 	if err := json.Unmarshal(byteValue, &jsonData); err != nil {
-		panic(err)
+		return nil, fmt.Errorf("%s is not a valid saved game: %w", file, err)
 	}
+	// Reflection panics if the data does not match the types
+	defer func() {
+		if r := recover(); r != nil {
+			result, err = nil, fmt.Errorf("cannot load %s: %v", file, r)
+		}
+	}()
 	var objects map[string]reflect.Value = make(map[string]reflect.Value)
 	log.Printf("Objects to load %d", len(jsonData))
-	result := DeserializeObject(jsonData["0"], reflect.TypeOf(model.Map{}), jsonData, objects, nil)
+	value := DeserializeObject(jsonData["0"], reflect.TypeOf(model.Map{}), jsonData, objects, nil)
+	m := value.Addr().Interface().(*model.Map)
+	if err := validateMap(m); err != nil {
+		return nil, fmt.Errorf("cannot load %s: %w", file, err)
+	}
 	/*
 		dist := make(map[string]int)
 		for _, o := range objects {
@@ -39,7 +46,41 @@ func Deserialize(file string) interface{} {
 		}
 		fmt.Println(dist)
 	*/
-	return result.Addr().Interface()
+	return m, nil
+}
+
+// validateMap checks the parts of the map the game can not run without.
+func validateMap(m *model.Map) error {
+	if m.SX == 0 || m.SY == 0 || len(m.Fields) != int(m.SX) {
+		return errors.New("invalid map size")
+	}
+	for _, column := range m.Fields {
+		if len(column) != int(m.SY) {
+			return errors.New("invalid map size")
+		}
+		for _, f := range column {
+			if f == nil || f.Terrain.T == nil {
+				return errors.New("missing field")
+			}
+		}
+	}
+	if m.Calendar == nil {
+		return errors.New("missing calendar")
+	}
+	if len(m.Countries) == 0 {
+		return errors.New("missing country")
+	}
+	for _, country := range m.Countries {
+		if country == nil || len(country.Towns) == 0 {
+			return errors.New("missing town")
+		}
+		for _, town := range country.Towns {
+			if town == nil || town.Townhall == nil || town.Townhall.Household == nil || town.Townhall.Household.Building == nil {
+				return errors.New("missing townhall")
+			}
+		}
+	}
+	return nil
 }
 
 func DeserializeObject(m json.RawMessage, t reflect.Type, jsonData map[string]json.RawMessage, objects map[string]reflect.Value, objKey *string) reflect.Value {
@@ -61,7 +102,7 @@ func DeserializeObject(m json.RawMessage, t reflect.Type, jsonData map[string]js
 			fmt.Println("Error when loading array "+t.Name()+": ", err)
 		}
 		v := reflect.New(t).Elem()
-		for i := 0; i < len(mData); i++ {
+		for i := 0; i < len(mData) && i < v.Len(); i++ {
 			v.Index(i).Set(DeserializeObject(mData[i], t.Elem(), jsonData, objects, nil))
 		}
 		return v

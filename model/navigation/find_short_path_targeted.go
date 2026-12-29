@@ -42,11 +42,15 @@ func AddNextFieldWithEstimatedDist(pe PathElement, prevE *TargetedElement, toVis
 }
 
 func FindShortPathTargeted(m IMap, start Location, dest Destination, pathType PathType) []PathElement {
+	startE := StartElement(m, start)
+	if startE == nil {
+		return nil
+	}
 	var iter = 0
 	var currentEstimatedDist = 0
 	r := rand.New(rand.NewSource(int64(start.X*599 + start.Y)))
 	visited := make(map[Location]*[]PathElement, Capacity)
-	se := &TargetedElement{PE: m.GetField(start.X, start.Y).GetPathElement(start.Z), prev: nil, d: 1, ds: 0.0}
+	se := &TargetedElement{PE: startE, prev: nil, d: 1, ds: 0.0}
 	var toVisit = [][]*TargetedElement{[]*TargetedElement{se}}
 	var inQueue = make(map[Location]bool, Capacity)
 	for true {
@@ -54,7 +58,7 @@ func FindShortPathTargeted(m IMap, start Location, dest Destination, pathType Pa
 		for e == nil {
 			if currentEstimatedDist >= len(toVisit) {
 				if os.Getenv("MEDVIL_VERBOSE") == "2" {
-					log.Printf("Not found path with targeted algorithm after: ", iter)
+					log.Printf("Not found path with targeted algorithm after: %d", iter)
 				}
 				return nil
 			}
@@ -74,7 +78,7 @@ func FindShortPathTargeted(m IMap, start Location, dest Destination, pathType Pa
 				eI = eI.prev
 			}
 			if os.Getenv("MEDVIL_VERBOSE") == "2" {
-				log.Printf("Found path with targeted algorithm in: ", iter)
+				log.Printf("Found path with targeted algorithm in: %d", iter)
 			}
 			return path
 		}
@@ -106,7 +110,7 @@ func FindShortPathTargeted(m IMap, start Location, dest Destination, pathType Pa
 		iter++
 	}
 	if os.Getenv("MEDVIL_VERBOSE") == "2" {
-		log.Printf("Not found path with targeted algorithm after: ", iter)
+		log.Printf("Not found path with targeted algorithm after: %d", iter)
 	}
 	return nil
 }
