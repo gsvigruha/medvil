@@ -13,7 +13,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  unit:
+    name: Unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -34,5 +35,24 @@ jobs:
       - name: Vet
         run: go vet -composites=false ./...
 
-      - name: Unit and stress tests
-        run: go test -timeout 10m ./...
+      - name: Unit tests
+        run: go test -short -timeout 5m ./...
+
+  stress:
+    name: Stress tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.19"
+
+      - name: Install OpenGL and X11 headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgl1-mesa-dev xorg-dev
+
+      - name: Stress tests
+        run: go test -v -run '^TestStress' -timeout 10m ./maps ./controller

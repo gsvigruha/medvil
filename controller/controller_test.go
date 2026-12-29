@@ -291,12 +291,12 @@ func openRandomPanel(r *rand.Rand, c *Controller) {
 	}
 }
 
-// TestMonkey clicks randomly on the panels and on the map while the game is running.
-func TestMonkey(t *testing.T) {
-	steps := 4000
+// TestStressMonkey clicks randomly on the panels and on the map while the game is running.
+func TestStressMonkey(t *testing.T) {
 	if testing.Short() {
-		steps = 500
+		t.Skip("stress test")
 	}
+	steps := 4000
 	first := int64(1)
 	if v, err := strconv.Atoi(os.Getenv("MEDVIL_STRESS_SEED")); err == nil {
 		first = int64(v)

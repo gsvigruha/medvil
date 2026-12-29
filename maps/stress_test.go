@@ -19,9 +19,6 @@ func stressTicks(def int) int {
 	if v, err := strconv.Atoi(os.Getenv("MEDVIL_STRESS_TICKS")); err == nil {
 		return v
 	}
-	if testing.Short() {
-		return def / 10
-	}
 	return def
 }
 
@@ -168,6 +165,9 @@ func enrich(m *model.Map) {
 
 // TestStressRandomPlay plays random games and checks that the simulation survives.
 func TestStressRandomPlay(t *testing.T) {
+	if testing.Short() {
+		t.Skip("stress test")
+	}
 	plans := allPlans()
 	first := stressSeed()
 	for seed := first; seed < first+4; seed++ {

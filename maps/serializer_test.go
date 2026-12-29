@@ -192,13 +192,13 @@ func TestLoadTruncatedFile(t *testing.T) {
 	}
 }
 
-func TestExampleSaves(t *testing.T) {
+func TestStressExampleSaves(t *testing.T) {
+	if testing.Short() {
+		t.Skip("stress test")
+	}
 	files, _ := filepath.Glob("saved/example*.mdvl")
 	if len(files) == 0 {
 		t.Fatal("no example saves found")
-	}
-	if testing.Short() {
-		files = files[:1]
 	}
 	for _, file := range files {
 		file := file
