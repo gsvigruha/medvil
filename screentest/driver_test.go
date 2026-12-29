@@ -193,7 +193,6 @@ func hold(t *testing.T, key glfw.Key, n int) {
 const (
 	topPanel     = "topPanel"
 	dynamicPanel = "dynamicPanel"
-	popup        = "popup"
 )
 
 var panelType = reflect.TypeOf(&gui.Panel{})
@@ -261,28 +260,6 @@ func clickButton(t *testing.T, panel string, icon string) {
 		t.Fatalf("button %s in %s: found %v, enabled %v", icon, panel, found, enabled)
 	}
 	click(t, x, y)
-}
-
-// selectFile picks a saved game from the drop down of the library.
-func selectFile(t *testing.T, file string) {
-	t.Helper()
-	var dropDown gui.DropDown
-	onMain(t, func(c *controller.Controller) {
-		for _, p := range panels(c, dynamicPanel) {
-			for _, d := range p.DropDowns {
-				dropDown = *d
-			}
-		}
-	})
-	for i, option := range dropDown.Options {
-		if option == file {
-			x := dropDown.X + dropDown.SX/2
-			click(t, x, dropDown.Y+dropDown.SY/2)
-			click(t, x, dropDown.Y+dropDown.SY*(float64(i)+1.5))
-			return
-		}
-	}
-	t.Fatalf("%s is not in the list %v", file, dropDown.Options)
 }
 
 // screenshot saves the current frame.

@@ -71,7 +71,7 @@ func (s *Splash) Setup(cp *ControlPanel, p *gui.Panel, fontSize float64) {
 			"Keyboard",
 			"- Move the camera with arrows or the A/S/D/W keys",
 			"- Rotate with Enter or Q/E",
-			"- Escape quits the game after saving to latest_autosave",
+			"- Escape opens the menu",
 			"- Tab changes the game speed",
 			"- Pause the game with P",
 			"",

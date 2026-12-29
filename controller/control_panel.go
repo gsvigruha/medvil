@@ -40,7 +40,6 @@ type ControlPanel struct {
 	timeButton          *ControlPanelButton
 	suggestion          *gui.Suggestion
 	suggestionCache     *gui.SuggestionCache
-	popup               *gui.Panel
 	C                   *Controller
 	buffer              *canvas.Canvas
 	HelperBuffer        *canvas.Canvas
@@ -121,7 +120,9 @@ func setTimeButtonHighlight(c *Controller) {
 
 func (p *ControlPanel) Refresh() {
 	p.HelperPanel.Clear()
-	p.topPanel.CaptureMove(p.C.X, p.C.Y)
+	if !p.IsMenuOpen() {
+		p.topPanel.CaptureMove(p.C.X, p.C.Y)
+	}
 	p.dateLabel.Text = strconv.Itoa(
 		int(p.C.Map.Calendar.Day)) + ", " +
 		strconv.Itoa(int(p.C.Map.Calendar.Month)) + ", " +
@@ -217,7 +218,8 @@ func (p *ControlPanel) SetupDims(width, height int) {
 
 	if c.Map != nil {
 		p.GenerateButtons()
-	} else if menu, ok := p.dynamicPanel.(*MainMenu); ok {
+	}
+	if menu, ok := p.dynamicPanel.(*MainMenu); ok {
 		menu.Setup()
 	}
 }
@@ -299,10 +301,10 @@ func (p *ControlPanel) GenerateButtons() {
 		ClickImpl: func() { c.ShowMapController() }})
 	p.topPanel.AddButton(&gui.SimpleButton{
 		ButtonGUI: gui.ButtonGUI{Icon: "library", X: float64(24 + LargeIconD*4), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
-			p.HelperMessage("Load, save and settings", true)
+			p.HelperMessage("Menu", true)
 		}},
-		Highlight: func() bool { return p.IsDynamicPanelType("LibraryController") },
-		ClickImpl: func() { c.ShowLibraryController() }})
+		Highlight: func() bool { return p.IsMenuOpen() },
+		ClickImpl: func() { c.ShowMenu() }})
 	p.topPanel.AddButton(&ControlPanelButton{
 		b: gui.ButtonGUI{Icon: "cancel", X: float64(24 + LargeIconD*5), Y: iconTop, SX: LargeIconS, SY: LargeIconS, OnHoover: func() {
 			p.HelperMessage("Cancel", true)
@@ -322,23 +324,27 @@ func (p *ControlPanel) SetDynamicPanel(dp ControlSubPanel) {
 	p.dynamicPanel = dp
 }
 
+// IsMenuOpen returns true if the menu covers the window.
+func (p *ControlPanel) IsMenuOpen() bool {
+	_, ok := p.dynamicPanel.(*MainMenu)
+	return ok
+}
+
 func (p *ControlPanel) CaptureClick(x, y float64) {
-	p.topPanel.CaptureClick(x, y)
+	if !p.IsMenuOpen() {
+		p.topPanel.CaptureClick(x, y)
+	}
 	if p.dynamicPanel != nil {
 		p.dynamicPanel.CaptureClick(x, y)
-	}
-	if p.popup != nil {
-		p.popup.CaptureClick(x, y)
 	}
 }
 
 func (p *ControlPanel) CaptureMove(x, y float64) {
-	p.topPanel.CaptureMove(x, y)
+	if !p.IsMenuOpen() {
+		p.topPanel.CaptureMove(x, y)
+	}
 	if p.dynamicPanel != nil {
 		p.dynamicPanel.CaptureMove(x, y)
-	}
-	if p.popup != nil {
-		p.popup.CaptureMove(x, y)
 	}
 }
 
@@ -358,17 +364,17 @@ func (p *ControlPanel) Render(cv *canvas.Canvas, c *Controller) {
 			p.HelperBuffer.StrokeRect(1, 1, p.HelperPanel.SX-2, p.HelperPanel.SY-2)
 			p.HelperPanel.Render(p.HelperBuffer)
 		}
-		if !p.SelectedHelperPanel.IsEmpty() {
+		if !p.SelectedHelperPanel.IsEmpty() && !isMenu {
 			p.SelectedHelperPanel.Render(p.buffer)
 		}
 		p.GetSuggestion()
 	}
-	if isMenu {
-		menu.Render(cv)
-	} else {
+	if c.Map != nil {
 		cv.DrawImage(p.buffer, 0, 0, ControlPanelSX, ControlPanelSY)
 	}
-	if p.suggestion != nil && p.C.ViewSettings.ShowSuggestions {
+	if isMenu {
+		menu.Render(cv)
+	} else if p.suggestion != nil && p.C.ViewSettings.ShowSuggestions {
 		p.suggestionCache.Render(cv, p.suggestion, LargeIconS, LargeIconD)
 	}
 	if !p.HelperPanel.IsEmpty() {
@@ -377,9 +383,6 @@ func (p *ControlPanel) Render(cv *canvas.Canvas, c *Controller) {
 			x = math.Min(x, float64(c.W)-p.HelperPanel.SX)
 		}
 		cv.DrawImage(p.HelperBuffer, x, c.Y, p.HelperPanel.SX, p.HelperPanel.SY)
-	}
-	if p.popup != nil {
-		p.popup.Render(cv)
 	}
 }
 

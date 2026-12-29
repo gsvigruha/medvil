@@ -48,7 +48,7 @@ func New(title string) (*App, error) {
 
 	c := controller.Link(wnd, ctx)
 	c.ViewSettings = *viewSettings
-	c.ShowLibraryController()
+	c.ShowMenu()
 	return &App{Window: wnd, Canvas: cv, Controller: c, ic: ic}, nil
 }
 
@@ -78,7 +78,7 @@ func (a *App) Frame() {
 		}
 		a.lastStep = start
 
-		if !c.Paused {
+		if !c.Paused && !c.ControlPanel.IsMenuOpen() {
 			for i := 0; i < c.TimeSpeed; i++ {
 				c.MapLock.Lock()
 				c.Map.Calendar.Tick()

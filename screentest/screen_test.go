@@ -107,7 +107,6 @@ func testPanels(t *testing.T) {
 		{"infra", "InfraController"},
 		{"demolish", "DemolishController"},
 		{"map", "MapController"},
-		{"library", "LibraryController"},
 	} {
 		clickButton(t, topPanel, panel.icon)
 		check(t, panel.typeName+" is open", func(c *controller.Controller) bool {
@@ -117,6 +116,19 @@ func testPanels(t *testing.T) {
 	}
 	clickButton(t, topPanel, "cancel")
 	check(t, "no panel is open", func(c *controller.Controller) bool { return panels(c, dynamicPanel) == nil })
+
+	clickButton(t, topPanel, "library")
+	checkScreen(t, "game_menu")
+	for _, page := range []string{"Save Game", "Load Game", "Settings"} {
+		clickButton(t, dynamicPanel, page)
+		checkScreen(t, "game_menu_"+strings.ReplaceAll(page, " ", "_"))
+	}
+	var days uint32
+	onMain(t, func(c *controller.Controller) { days = c.Map.Calendar.DaysElapsed() })
+	frames(t, 100)
+	check(t, "the menu stops the game", func(c *controller.Controller) bool { return c.Map.Calendar.DaysElapsed() == days })
+	clickButton(t, dynamicPanel, "Resume")
+	check(t, "the menu is closed", func(c *controller.Controller) bool { return panels(c, dynamicPanel) == nil })
 }
 
 // testMap moves the camera to the corner of the map and back to the town.
@@ -368,11 +380,12 @@ func testPlay(t *testing.T) {
 func saveAs(t *testing.T, name string) {
 	t.Helper()
 	clickButton(t, topPanel, "library")
+	clickButton(t, dynamicPanel, "Save Game")
 	for _, r := range name {
 		press(t, glfw.Key(r-'a')+glfw.KeyA)
 	}
 	checkScreen(t, "save")
-	clickButton(t, dynamicPanel, "plus_save")
+	clickButton(t, dynamicPanel, "Save")
 	if _, err := os.Stat(filepath.Join("saved", name+".mdvl")); err != nil {
 		t.Fatal(err)
 	}
@@ -393,14 +406,13 @@ func testSaveQuitLoad(t *testing.T) {
 	}
 
 	press(t, glfw.KeyEscape)
-	checkScreen(t, "quit_popup")
-	clickButton(t, popup, "cancel")
-	check(t, "the game continues", func(c *controller.Controller) bool { return c.Map != nil && panels(c, popup) == nil })
 	press(t, glfw.KeyEscape)
-	// The popup stops the game
+	check(t, "the game continues", func(c *controller.Controller) bool { return c.Map != nil && panels(c, dynamicPanel) == nil })
+	press(t, glfw.KeyEscape)
+	// The menu stops the game
 	before = saveState(t)
-	clickButton(t, popup, "click")
-	check(t, "the game is closed", func(c *controller.Controller) bool { return c.Map == nil && panels(c, popup) == nil })
+	clickButton(t, dynamicPanel, "Main Menu")
+	check(t, "the game is closed", func(c *controller.Controller) bool { return c.Map == nil && panels(c, dynamicPanel) != nil })
 	if d := diff(before, readSavedGame(t, "saved/latest_autosave.mdvl")); d != "" {
 		t.Errorf("the autosave is different from the game: %s", d)
 	}
@@ -424,15 +436,17 @@ func testSaveQuitLoad(t *testing.T) {
 	pause(t, false)
 }
 
-// loadGame loads a saved game using the open library panel.
-func loadGame(t *testing.T, file string) {
+// loadGame loads a saved game using the menu of the current game.
+func loadGame(t *testing.T, name string) {
 	t.Helper()
 	var old *model.Map
 	onMain(t, func(c *controller.Controller) { old = c.Map })
-	selectFile(t, file)
-	checkScreen(t, "file_selected")
-	clickButton(t, dynamicPanel, "load")
-	waitFor(t, file+" is loaded", func(c *controller.Controller) bool { return c.Map != nil && c.Map != old })
+	clickButton(t, topPanel, "library")
+	clickButton(t, dynamicPanel, "Load Game")
+	clickButton(t, dynamicPanel, name)
+	checkScreen(t, "confirm_load")
+	clickButton(t, dynamicPanel, "Yes")
+	waitFor(t, name+" is loaded", func(c *controller.Controller) bool { return c.Map != nil && c.Map != old })
 }
 
 func testLoadLatest(t *testing.T) {
@@ -445,8 +459,7 @@ func testLoadLatest(t *testing.T) {
 
 // testExampleVillage opens the panel of every kind of building.
 func testExampleVillage(t *testing.T) {
-	clickButton(t, topPanel, "library")
-	loadGame(t, exampleVillage)
+	loadGame(t, strings.TrimSuffix(exampleVillage, ".mdvl"))
 	pause(t, true)
 	checkScreen(t, "example_village")
 	example, s := readSavedGame(t, filepath.Join("saved", exampleVillage)), saveState(t)
@@ -521,7 +534,7 @@ func testQuit(t *testing.T) {
 	var x, y float64
 	onMain(t, func(c *controller.Controller) {
 		for _, b := range panels(c, dynamicPanel)[0].Buttons {
-			if icon, bx, by := buttonPos(b); icon == "quit" {
+			if icon, bx, by := buttonPos(b); icon == "Quit" {
 				x, y = bx, by
 			}
 		}

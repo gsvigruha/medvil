@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type MenuPage uint8
@@ -21,18 +22,27 @@ const (
 	MenuPageLoad     MenuPage = 2
 	MenuPageHelp     MenuPage = 3
 	MenuPageSettings MenuPage = 4
+	MenuPageSave     MenuPage = 5
+	MenuPageConfirm  MenuPage = 6
 )
 
 // Relative to the size of the text
 const menuPageMargin = 2.0
 const menuPageTop = 4.8
+const menuWidth = 20.0
+
+// The title is as wide as the buttons if its letters have this size
+const menuTitleSize = 0.19
 
 const menuBackground = "icon/gui/background.png"
 const menuBackgroundW = 2054.0
 const menuBackgroundH = 1540.0
 
-// MainMenu fills the whole window if there is no game in progress. It has a column of
-// buttons, and most of them open a page next to it.
+const maxFileNameLength = 20
+
+// MainMenu fills the whole window. It has a column of buttons, and most of them open a
+// page next to it. During a game it has a few more buttons, and the game is stopped
+// while the menu is open.
 type MainMenu struct {
 	cp       *ControlPanel
 	menu     *gui.Panel
@@ -41,7 +51,12 @@ type MainMenu struct {
 	page     MenuPage
 	config   *maps.MapConfig
 	fileFrom int
+	fileName string
+	// The question of the confirmation page, and what to do if the answer is yes
+	question string
+	confirm  func()
 	w, h     float64
+	pageX    float64
 	// u is the size of the text, everything is proportional to it
 	u float64
 }
@@ -53,6 +68,11 @@ func MainMenuToControlPanel(cp *ControlPanel) {
 	cp.C.KeyHandler = m
 }
 
+// menuHeight returns the height of a column of buttons relative to the text.
+func menuHeight(rows float64) float64 {
+	return 3.8*rows + 2.2
+}
+
 func text(s string) func() string {
 	return func() string { return s }
 }
@@ -61,16 +81,23 @@ func text(s string) func() string {
 func (m *MainMenu) Setup() {
 	m.w, m.h = float64(m.cp.C.W), float64(m.cp.C.H)
 	m.u = math.Min(gui.FontSize*1.5, math.Min(m.h/45, m.w/70))
+	inGame := m.inGame()
+	// The size of the text on the buttons
 	u := m.u
-	m.menu = &gui.Panel{X: m.w * 0.05, Y: m.h * 0.27, SX: u * 20, SY: u*3.8*6 + u*2.2, Style: gui.PanelStyleDark, SingleClick: true}
-
-	latest := ""
-	for _, game := range SavedGames() {
-		if !game.Example {
-			latest = game.File
-			break
-		}
+	if inGame {
+		// The buttons are inside the control panel, below its icons
+		rows := 8.0
+		side := math.Min(ControlPanelSX, m.w*0.35)
+		top := 15 + IconS + LargeIconS
+		u = math.Min(u, math.Min(side*0.88/menuWidth, (m.h*0.95-top)/menuHeight(rows)))
+		m.menu = &gui.Panel{X: (side - u*menuWidth) / 2, Y: top, SX: u * menuWidth, SY: u * menuHeight(rows), Style: gui.PanelStyleTransparent}
+		m.pageX = side + m.u*2
+	} else {
+		m.menu = &gui.Panel{X: m.w * 0.05, Y: m.h * 0.27, SX: u * menuWidth, SY: u * menuHeight(6), Style: gui.PanelStyleDark}
+		m.pageX = m.menu.X + m.menu.SX + u*2
 	}
+	m.menu.SingleClick = true
+
 	i := 0
 	add := func(name string, page MenuPage, click func()) *gui.MenuButton {
 		b := &gui.MenuButton{
@@ -84,14 +111,48 @@ func (m *MainMenu) Setup() {
 		i++
 		return b
 	}
-	add("Continue", MenuPageNone, func() { m.cp.C.Load(latest) }).Disabled = func() bool { return latest == "" }
+	c := m.cp.C
+	if inGame {
+		add("Resume", MenuPageNone, func() { CPActionCancel(c) })
+		add("Save Game", MenuPageSave, nil)
+	} else {
+		latest := ""
+		for _, game := range SavedGames() {
+			if !game.Example {
+				latest = game.File
+				break
+			}
+		}
+		add("Continue", MenuPageNone, func() { c.Load(latest) }).Disabled = func() bool { return latest == "" }
+	}
 	add("New Game", MenuPageNewGame, nil)
 	add("Load Game", MenuPageLoad, nil)
 	add("How to Play", MenuPageHelp, nil)
 	add("Settings", MenuPageSettings, nil)
-	add("Quit", MenuPageNone, func() { m.cp.C.Window.Close() })
+	if inGame {
+		add("Main Menu", MenuPageNone, c.QuitGame)
+	}
+	add("Quit", MenuPageNone, func() {
+		if c.Save(autosaveFile) {
+			c.Window.Close()
+		}
+	})
 
 	m.setupPage()
+}
+
+func (m *MainMenu) inGame() bool {
+	return m.cp.C.Map != nil
+}
+
+// askToLeave runs f. If there is a game in progress, the player has to confirm it.
+func (m *MainMenu) askToLeave(question string, f func()) {
+	if !m.inGame() {
+		f()
+		return
+	}
+	m.question, m.confirm = question, f
+	m.ShowPage(MenuPageConfirm)
 }
 
 // ShowPage opens a page, or closes it if it is already open.
@@ -114,6 +175,10 @@ func (m *MainMenu) setupPage() {
 		m.setupLoad()
 	case MenuPageSettings:
 		m.setupSettings()
+	case MenuPageSave:
+		m.setupSave()
+	case MenuPageConfirm:
+		m.setupConfirm()
 	case MenuPageHelp:
 		m.help = &Splash{}
 		m.help.Setup(m.cp, m.pagePanel(), m.u)
@@ -123,7 +188,7 @@ func (m *MainMenu) setupPage() {
 // pagePanel returns an empty panel. All pages have the same place and size. The
 // margin on the sides is menuPageMargin, and the content starts at menuPageTop.
 func (m *MainMenu) pagePanel() *gui.Panel {
-	x := m.menu.X + m.menu.SX + m.u*2
+	x := m.pageX
 	sx := math.Min(m.w*0.95-x, math.Max(m.u*42, LargeIconD*18))
 	return &gui.Panel{X: x, Y: m.h * 0.1, SX: sx, SY: m.h * 0.8, Style: gui.PanelStyleDark, SingleClick: true}
 }
@@ -164,18 +229,88 @@ func (m *MainMenu) setupNewGame() {
 	p.AddButton(&gui.MenuButton{
 		ButtonGUI: gui.ButtonGUI{X: x + sx/2 - u*7, Y: p.Y + u*(menuPageTop+3*5+1), SX: u * 14, SY: u * 3},
 		Text:      text("Start Game"), FontSize: u * 1.2,
-		ClickImpl: func() { m.cp.C.NewMap(*m.config) }})
+		ClickImpl: func() {
+			m.askToLeave("Start a new game?", func() { m.cp.C.NewMap(*m.config) })
+		}})
 }
 
 func (m *MainMenu) setupLoad() {
-	u := m.u
-	const maxRows = 8
 	games := SavedGames()
 	p := m.createPage("Load Game")
-	x, sx := p.X, p.SX
 	if len(games) == 0 {
-		p.AddLabel(&gui.MenuLabel{X: x + sx/2, Y: p.Y + u*8, FontSize: u * 1.2, Centered: true, Text: text("There are no saved games")})
+		p.AddLabel(&gui.MenuLabel{X: p.X + p.SX/2, Y: p.Y + m.u*8, FontSize: m.u * 1.2, Centered: true, Text: text("There are no saved games")})
 	}
+	m.addFiles(p, games, p.Y+m.u*menuPageTop, 8, func(game SavedGame) {
+		m.askToLeave("Load "+game.Name()+"?", func() { m.cp.C.Load(game.File) })
+	})
+}
+
+// setupSave has a text field for the name, and a list of the games to overwrite.
+func (m *MainMenu) setupSave() {
+	u := m.u
+	p := m.createPage("Save Game")
+	x, sx, y := p.X, p.SX, p.Y+u*menuPageTop
+	var games []SavedGame
+	for _, game := range SavedGames() {
+		if !game.Example && game.File != autosaveFile {
+			games = append(games, game)
+		}
+	}
+	file := func() string { return strings.TrimSpace(m.fileName) + ".mdvl" }
+	p.AddLabel(&gui.CustomImageLabel{RenderFn: func(cv *canvas.Canvas) {
+		cv.SetFillStyle(color.RGBA{R: 0, G: 0, B: 0, A: 192})
+		cv.FillRect(x+u*menuPageMargin, y, sx-u*14.5, u*3)
+		cv.SetStrokeStyle("#A85")
+		cv.SetLineWidth(1)
+		cv.StrokeRect(x+u*menuPageMargin, y, sx-u*14.5, u*3)
+	}})
+	p.AddLabel(&gui.MenuLabel{X: x + u*(menuPageMargin+1), Y: y + u*1.5, FontSize: u * 1.2, Lowercase: true, Text: func() string {
+		if time.Now().UnixMilli()%1000 < 500 {
+			return m.fileName + "_"
+		}
+		return m.fileName
+	}})
+	p.AddButton(&gui.MenuButton{
+		ButtonGUI: gui.ButtonGUI{X: x + sx - u*12, Y: y, SX: u * 10, SY: u * 3, Disabled: func() bool {
+			return strings.TrimSpace(m.fileName) == "" || strings.HasPrefix(file(), "example")
+		}},
+		Text: func() string {
+			for _, game := range games {
+				if game.File == file() {
+					return "Overwrite"
+				}
+			}
+			return "Save"
+		},
+		FontSize: u * 1.2,
+		ClickImpl: func() {
+			if m.cp.C.Save(file()) {
+				CPActionCancel(m.cp.C)
+			}
+		}})
+	p.AddLabel(&gui.MenuLabel{X: x + u*menuPageMargin, Y: y + u*4.4, FontSize: u, Lowercase: true,
+		Text: text("Type a name, or pick a game to overwrite.")})
+	m.addFiles(p, games, y+u*5.8, 6, func(game SavedGame) { m.fileName = game.Name() })
+}
+
+func (m *MainMenu) setupConfirm() {
+	u := m.u
+	p := m.createPage(m.question)
+	p.AddLabel(&gui.MenuLabel{X: p.X + u*menuPageMargin, Y: p.Y + u*(menuPageTop+0.5), FontSize: u, Lowercase: true,
+		Text: text("The progress since your last save will be lost.")})
+	for i, b := range []struct {
+		name  string
+		click func()
+	}{{"Yes", m.confirm}, {"No", func() { m.ShowPage(MenuPageNone) }}} {
+		p.AddButton(&gui.MenuButton{
+			ButtonGUI: gui.ButtonGUI{X: p.X + p.SX/2 + u*(11*float64(i)-10.5), Y: p.Y + u*(menuPageTop+2.5), SX: u * 10, SY: u * 3},
+			Text:      text(b.name), FontSize: u * 1.2, ClickImpl: b.click})
+	}
+}
+
+// addFiles adds a list of saved games with buttons to scroll if there are too many.
+func (m *MainMenu) addFiles(p *gui.Panel, games []SavedGame, y float64, maxRows int, click func(SavedGame)) {
+	u, x, sx := m.u, p.X, p.SX
 	for i := m.fileFrom; i < len(games) && i < m.fileFrom+maxRows; i++ {
 		game := games[i]
 		right := game.Time.Format("2006-01-02 15:04")
@@ -183,9 +318,9 @@ func (m *MainMenu) setupLoad() {
 			right = "example"
 		}
 		p.AddButton(&gui.MenuButton{
-			ButtonGUI: gui.ButtonGUI{X: x + u*menuPageMargin, Y: p.Y + u*(menuPageTop+3.2*float64(i-m.fileFrom)), SX: sx - u*4, SY: u * 2.5},
+			ButtonGUI: gui.ButtonGUI{X: x + u*menuPageMargin, Y: y + u*3.2*float64(i-m.fileFrom), SX: sx - u*4, SY: u * 2.5},
 			Text:      text(game.Name()), RightText: right, FontSize: u,
-			ClickImpl: func() { m.cp.C.Load(game.File) }})
+			ClickImpl: func() { click(game) }})
 	}
 	if len(games) > maxRows {
 		scroll := func(name string, x float64, d int) {
@@ -238,6 +373,10 @@ func (m *MainMenu) setupSettings() {
 	addSwitch("Flags on allocated land", &vs.ShowAllocatedFields)
 	addSwitch("Town labels", &vs.ShowLabels)
 	addSwitch("Suggestions", &vs.ShowSuggestions)
+	if m.inGame() {
+		// The rest can only be changed in the main menu
+		return
+	}
 	add("Chart history", func() string { return strconv.Itoa(stats.MaxHistory/12) + " years" }, func() {
 		if stats.MaxHistory == 120 {
 			stats.MaxHistory = 1200
@@ -257,8 +396,23 @@ func (m *MainMenu) setupSettings() {
 }
 
 func (m *MainMenu) CaptureKey(key glfw.Key) {
-	if key == glfw.KeyEscape && m.page != MenuPageNone && !m.cp.C.Loading() {
-		m.ShowPage(MenuPageNone)
+	if m.cp.C.Loading() {
+		return
+	}
+	if key == glfw.KeyEscape {
+		if m.page != MenuPageNone {
+			m.ShowPage(MenuPageNone)
+		} else if m.inGame() {
+			CPActionCancel(m.cp.C)
+		}
+	} else if m.page == MenuPageSave {
+		if (key >= glfw.KeyA && key <= glfw.KeyZ) || key == glfw.KeySpace || (key >= glfw.Key0 && key <= glfw.Key9) {
+			if len(m.fileName) < maxFileNameLength {
+				m.fileName += strings.ToLower(string(rune(key)))
+			}
+		} else if key == glfw.KeyBackspace && len(m.fileName) > 0 {
+			m.fileName = m.fileName[:len(m.fileName)-1]
+		}
 	}
 }
 
@@ -276,6 +430,11 @@ func (m *MainMenu) CaptureClick(x, y float64) {
 	if m.cp.C.Loading() {
 		return
 	}
+	if !m.cp.SelectedHelperPanel.IsEmpty() {
+		// Close the message
+		m.cp.SelectedHelperPanel.Clear()
+		return
+	}
 	// The click can replace the page
 	page, help := m.pageP, m.help
 	m.menu.CaptureClick(x, y)
@@ -288,12 +447,17 @@ func (m *MainMenu) CaptureClick(x, y float64) {
 }
 
 func (m *MainMenu) Render(cv *canvas.Canvas) {
-	// Fill the window without distorting the picture
-	scale := math.Max(m.w/menuBackgroundW, m.h/menuBackgroundH)
-	sw, sh := m.w/scale, m.h/scale
-	cv.DrawImage(filepath.FromSlash(menuBackground), (menuBackgroundW-sw)/2, (menuBackgroundH-sh)/2, sw, sh, 0, 0, m.w, m.h)
+	if m.inGame() {
+		cv.SetFillStyle(color.RGBA{R: 0, G: 0, B: 0, A: 128})
+		cv.FillRect(0, 0, m.w, m.h)
+	} else {
+		// Fill the window without distorting the picture
+		scale := math.Max(m.w/menuBackgroundW, m.h/menuBackgroundH)
+		sw, sh := m.w/scale, m.h/scale
+		cv.DrawImage(filepath.FromSlash(menuBackground), (menuBackgroundW-sw)/2, (menuBackgroundH-sh)/2, sw, sh, 0, 0, m.w, m.h)
+		gui.DrawMenuText(cv, "Medville", m.menu.X+m.menu.SX/2, m.h*0.16, m.menu.SX*menuTitleSize, true, "#FD9")
+	}
 
-	gui.DrawMenuText(cv, "Medville", m.menu.X+m.menu.SX/2, m.h*0.15, m.u*5, true, "#FD9")
 	m.menu.Render(cv)
 	if m.pageP != nil {
 		m.pageP.Render(cv)
@@ -324,9 +488,4 @@ func (m *MainMenu) Refresh() {}
 
 func (m *MainMenu) GetHelperSuggestions() *gui.Suggestion {
 	return nil
-}
-
-// Name returns the name of the game without the extension.
-func (g SavedGame) Name() string {
-	return strings.TrimSuffix(g.File, filepath.Ext(g.File))
 }

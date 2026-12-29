@@ -5,12 +5,15 @@ import (
 	"fmt"
 	"github.com/go-gl/glfw/v3.3/glfw"
 	"io/ioutil"
+	"math"
 	"math/rand"
 	"medvil/maps"
 	"medvil/model"
 	"medvil/model/artifacts"
 	"medvil/model/building"
+	"medvil/model/economy"
 	"medvil/model/navigation"
+	"medvil/model/social"
 	"medvil/model/vehicles"
 	"medvil/renderer"
 	"medvil/view/gui"
@@ -55,7 +58,7 @@ func newTestController() *Controller {
 	c := &Controller{W: 1920, H: 1080, Window: &testWindow{}, TimeSpeed: 1}
 	c.ControlPanel = &ControlPanel{C: c, topPanel: &gui.Panel{}, HelperPanel: &gui.Panel{}, SelectedHelperPanel: &gui.Panel{}}
 	c.ControlPanel.SetDims(SizeMedium)
-	c.ShowLibraryController()
+	c.ShowMenu()
 	return c
 }
 
@@ -268,7 +271,7 @@ func openRandomPanel(r *rand.Rand, c *Controller) {
 		}
 	case 7:
 		// The map panel is not covered, it needs a graphics context
-		c.ShowLibraryController()
+		c.ShowMenu()
 	case 8:
 		c.ShowDemolishController()
 	case 9:
@@ -318,11 +321,13 @@ func TestStressMonkey(t *testing.T) {
 				c.X, c.Y = r.Float64()*ControlPanelSX, r.Float64()*ControlPanelSY
 				c.ControlPanel.CaptureMove(c.X, c.Y)
 				// The top panel is skipped, because it can open the map panel
-				if c.ControlPanel.dynamicPanel != nil {
+				if c.ControlPanel.dynamicPanel != nil && !c.ControlPanel.IsMenuOpen() {
 					c.ControlPanel.dynamicPanel.CaptureClick(c.X, c.Y)
 				}
-				if c.ControlPanel.popup != nil {
-					c.ControlPanel.popup.CaptureClick(r.Float64()*float64(c.W), r.Float64()*float64(c.H))
+				// The menu is not clicked in every step, because starting and loading games is slow
+				if c.ControlPanel.IsMenuOpen() && r.Intn(4) == 0 {
+					c.X, c.Y = r.Float64()*float64(c.W), r.Float64()*float64(c.H)
+					c.MouseButtonCallback(nil, glfw.MouseButton1, glfw.Press, 0)
 				}
 				if r.Intn(10) == 0 {
 					press(c, keys[r.Intn(len(keys))])
@@ -386,7 +391,7 @@ func TestTopButtonsAfterQuit(t *testing.T) {
 
 func TestFailedLoadReturnsToMainMenu(t *testing.T) {
 	c := newTestController()
-	c.ShowLibraryController()
+	c.ShowMenu()
 	// This is what the load button does
 	c.Load("missing.mdvl")
 	CPActionCancel(c)
@@ -461,13 +466,26 @@ func clickMenu(t *testing.T, c *Controller, name string) {
 
 func TestMainMenuFitsInWindow(t *testing.T) {
 	for _, size := range [][2]int{{800, 600}, {1100, 650}, {1280, 720}, {1920, 1080}, {2560, 1440}, {3024, 1694}, {1000, 1600}} {
-		for iconSize := uint8(SizeSmall); iconSize <= SizeLarge; iconSize++ {
+		for i := 0; i < 6; i++ {
+			iconSize, inGame := uint8(i%3)+SizeSmall, i >= 3
 			c := newTestController()
 			c.W, c.H = size[0], size[1]
 			c.ControlPanel.SetDims(iconSize)
-			c.ShowLibraryController()
+			if inGame {
+				c.Map = &model.Map{}
+			}
+			c.ShowMenu()
 			m := c.ControlPanel.dynamicPanel.(*MainMenu)
-			for page := MenuPageNone; page <= MenuPageSettings; page++ {
+			if inGame {
+				side := math.Min(ControlPanelSX, float64(c.W)*0.35)
+				if m.menu.X < 0 || m.menu.X+m.menu.SX > side || m.menu.Y < 15+IconS+LargeIconS || m.menu.Y+m.menu.SY > float64(c.H)*0.96 {
+					t.Errorf("the buttons are outside of the control panel in %v: %v %v %v %v", size, m.menu.X, m.menu.Y, m.menu.SX, m.menu.SY)
+				}
+				if m.pagePanel().X < side {
+					t.Errorf("the page covers the control panel in %v", size)
+				}
+			}
+			for page := MenuPageNone; page <= MenuPageConfirm; page++ {
 				if page != MenuPageNone {
 					m.ShowPage(page)
 				}
@@ -506,7 +524,7 @@ func TestMainMenuPagesAreAligned(t *testing.T) {
 	c := newTestController()
 	m := c.ControlPanel.dynamicPanel.(*MainMenu)
 	left := m.pagePanel().X + m.u*menuPageMargin
-	for page := MenuPageNewGame; page <= MenuPageSettings; page++ {
+	for page := MenuPageNewGame; page <= MenuPageConfirm; page++ {
 		m.ShowPage(page)
 		p := m.pageP
 		if p == nil {
@@ -567,7 +585,7 @@ func TestMainMenuLoad(t *testing.T) {
 	if len(games) != 21 || games[0].File != "game0.mdvl" || games[19].File != "game19.mdvl" || !games[20].Example {
 		t.Errorf("wrong order: %v", games)
 	}
-	c.ShowLibraryController()
+	c.ShowMenu()
 	clickMenu(t, c, "Load Game")
 	clickMenu(t, c, "Next")
 	clickMenu(t, c, "Next")
@@ -589,5 +607,117 @@ func TestMainMenuSettings(t *testing.T) {
 	c.KeyboardCallback(nil, glfw.KeyEscape, 0, glfw.Release, 0)
 	if c.ControlPanel.dynamicPanel.(*MainMenu).page != MenuPageNone {
 		t.Error("escape should close the page")
+	}
+}
+
+func TestMenuDuringGame(t *testing.T) {
+	os.RemoveAll("saved")
+	os.Mkdir("saved", 0755)
+	defer os.RemoveAll("saved")
+	c := newTestGame(t)
+	m := c.Map
+	exists := func(file string) bool {
+		_, err := os.Stat(filepath.Join("saved", file))
+		return err == nil
+	}
+
+	// Escape opens and closes the menu, and the game stays paused if it was
+	c.Paused = true
+	c.DX = 1
+	press(c, glfw.KeyEscape)
+	if !c.ControlPanel.IsMenuOpen() || c.DX != 0 {
+		t.Fatal("the menu should be open and the map should not scroll")
+	}
+	press(c, glfw.KeyEscape)
+	if c.ControlPanel.IsMenuOpen() || !c.Paused || c.Map != m {
+		t.Fatal("the game should be paused")
+	}
+
+	// Save, then overwrite
+	for _, button := range []string{"Save", "Overwrite"} {
+		press(c, glfw.KeyEscape)
+		clickMenu(t, c, "Save Game")
+		clickMenu(t, c, "Save")
+		if !c.ControlPanel.IsMenuOpen() {
+			t.Fatal("the name is missing")
+		}
+		if button == "Overwrite" {
+			clickMenu(t, c, "ab 1")
+		} else {
+			for _, key := range []glfw.Key{glfw.KeyA, glfw.KeyB, glfw.KeyC, glfw.KeyBackspace, glfw.KeySpace, glfw.Key1} {
+				press(c, key)
+			}
+		}
+		clickMenu(t, c, button)
+		if c.ControlPanel.IsMenuOpen() || !exists("ab 1.mdvl") {
+			t.Fatal("the game should be saved and continue")
+		}
+	}
+
+	// Loading and starting a new game have to be confirmed
+	for _, answer := range []string{"No", "Yes"} {
+		press(c, glfw.KeyEscape)
+		clickMenu(t, c, "Load Game")
+		clickMenu(t, c, "ab 1")
+		if c.Loading() {
+			t.Fatal("loading should be confirmed")
+		}
+		clickMenu(t, c, answer)
+		if c.Loading() != (answer == "Yes") {
+			t.Errorf("loading after %s: %v", answer, c.Loading())
+		}
+		waitForMap(t, c)
+		if (c.Map != m) != (answer == "Yes") {
+			t.Errorf("wrong map after %s", answer)
+		}
+		if answer == "No" {
+			press(c, glfw.KeyEscape)
+		}
+	}
+
+	press(c, glfw.KeyEscape)
+	clickMenu(t, c, "Main Menu")
+	if c.Map != nil || !exists(autosaveFile) || !c.ControlPanel.IsMenuOpen() {
+		t.Error("the game should be saved and closed")
+	}
+}
+
+func TestMenuBlocksGame(t *testing.T) {
+	c := newTestGame(t)
+	c.ShowMenu()
+	for _, b := range c.ControlPanel.topPanel.Buttons {
+		if s, ok := b.(*gui.SimpleButton); ok {
+			c.X, c.Y = s.X+s.SX/2, s.Y+s.SY/2
+			c.MouseButtonCallback(nil, glfw.MouseButton1, glfw.Press, 0)
+			if !c.ControlPanel.IsMenuOpen() {
+				t.Fatalf("%s works behind the menu", s.Icon)
+			}
+		}
+	}
+}
+
+func TestQuitSavesGame(t *testing.T) {
+	os.RemoveAll("saved")
+	os.Mkdir("saved", 0755)
+	defer os.RemoveAll("saved")
+	c := newTestGame(t)
+	press(c, glfw.KeyEscape)
+	clickMenu(t, c, "Quit")
+	if _, err := os.Stat(filepath.Join("saved", autosaveFile)); err != nil {
+		t.Error(err)
+	}
+}
+
+// Opening the panel of a workshop used to crash the game without a marketplace.
+func TestWorkshopPanelWithoutMarketplace(t *testing.T) {
+	c := newTestGame(t)
+	town := c.Map.Countries[0].Towns[0]
+	w := &social.Workshop{Household: &social.Household{Town: town, Building: town.Townhall.Household.Building, Resources: &artifacts.Resources{}}}
+	w.Household.Resources.Init(100)
+	town.DestroyBuilding(town.Marketplace.Building, c.Map)
+	for _, m := range economy.AllManufacture {
+		w.Manufacture = m
+		WorkshopToControlPanel(c.ControlPanel, w)
+		c.Refresh()
 	}
 }
