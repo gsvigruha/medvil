@@ -25,6 +25,10 @@ func init() {
 	}
 }
 
+// MaxScrollFPS limits the frame rate while scrolling. Fast screens could show more,
+// but then some of the frames are late, and an uneven scroll looks worse.
+var MaxScrollFPS = 60
+
 type App struct {
 	Window     *view.Window
 	Canvas     *canvas.Canvas
@@ -32,6 +36,7 @@ type App struct {
 	ic         *view.ImageCache
 	lastStep   time.Time
 	lastFrame  time.Time
+	scrolling  bool
 }
 
 // New opens the window with the main menu. It has to be called on the main thread.
@@ -69,6 +74,7 @@ func (a *App) Frame() {
 				// The control panel is redrawn once per step
 				c.RenderCnt = 1
 			}
+			a.waitForRefresh()
 			return
 		}
 		a.lastStep = start
@@ -90,6 +96,7 @@ func (a *App) Frame() {
 		if !c.Scrolling() && elapsed.Nanoseconds() < FrameRenderTimeNs {
 			time.Sleep(time.Duration(FrameRenderTimeNs-elapsed.Nanoseconds()) * time.Nanosecond)
 		}
+		a.waitForRefresh()
 	} else {
 		c.ControlPanel.HelperPanel.Clear()
 		c.ControlPanel.CaptureMove(c.X, c.Y)
@@ -99,14 +106,35 @@ func (a *App) Frame() {
 	c.RenderTick()
 }
 
-// moveCamera scrolls one tile in every step of the game.
+// moveCamera scrolls one tile in every step of the game. The distance depends on the
+// number of screen refreshes since the last frame, as the measured time is uneven.
 func (a *App) moveCamera(now time.Time) {
-	step := 1.0
-	if FrameRenderTimeNs > 0 {
-		step = math.Min(float64(now.Sub(a.lastFrame).Nanoseconds())/float64(FrameRenderTimeNs), 1.0)
+	refresh := a.Window.RefreshTime()
+	refreshes := 1.0
+	if a.scrolling {
+		refreshes = math.Max(math.Round(float64(now.Sub(a.lastFrame))/float64(refresh)), 1.0)
 	}
 	a.lastFrame = now
+	a.scrolling = a.Controller.Scrolling()
+	step := 1.0
+	if FrameRenderTimeNs > 0 {
+		step = math.Min(refreshes*float64(refresh)/float64(FrameRenderTimeNs), 1.0)
+	}
 	a.Controller.MoveCamera(step)
+}
+
+// waitForRefresh skips screen refreshes while scrolling, so that the frames are evenly
+// distributed. It waits until the middle of the last skipped one, and showing the
+// frame waits for the next refresh.
+func (a *App) waitForRefresh() {
+	if !a.scrolling || FrameRenderTimeNs == 0 {
+		return
+	}
+	refresh := a.Window.RefreshTime()
+	skip := math.Round(float64(time.Second)/float64(refresh)/float64(MaxScrollFPS)) - 1
+	if skip >= 1 {
+		time.Sleep(time.Until(a.lastFrame.Add(time.Duration((skip + 0.5) * float64(refresh)))))
+	}
 }
 
 // stepDue returns true if it is time for the next step of the game. The frames are
