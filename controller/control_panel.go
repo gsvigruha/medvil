@@ -240,7 +240,7 @@ func (p *ControlPanel) GenerateButtons() {
 	c := p.C
 	ih := 4.0
 	th := IconS/2 - gui.FontSize/2
-	p.dateLabel = p.topPanel.AddTextLabel("", ControlPanelSX*0.03, th+gui.FontSize)
+	p.dateLabel = p.topPanel.AddTextLabel("", ControlPanelSX*0.01, th+gui.FontSize)
 	p.topPanel.AddImageLabel("coin", ControlPanelSX*0.25, ih, IconS, IconS, gui.ImageLabelStyleRegular)
 	p.moneyLabel = p.topPanel.AddTextLabel("", ControlPanelSX*0.25+IconS, th+gui.FontSize)
 	p.topPanel.AddImageLabel("person", ControlPanelSX*0.5, ih, IconS, IconS, gui.ImageLabelStyleRegular)

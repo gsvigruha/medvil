@@ -34,8 +34,8 @@ func MarketplaceToControlPanel(cp *ControlPanel, m *social.Marketplace) {
 }
 
 func MarketplaceToMarketPanel(cp *ControlPanel, mp *gui.Panel, m *social.Marketplace) {
-	MoneyToControlPanel(cp, mp, m.Town.Townhall.Household, m, 100, 24, LargeIconD*2+float64(IconH)+24)
-	mp.AddTextLabel("marketplace / "+m.Town.Name, 200, LargeIconD*2+float64(IconH)+24)
+	MoneyToControlPanel(cp, mp, m.Town.Townhall.Household, m, 100, 24, titleY())
+	mp.AddTextLabel("marketplace / "+m.Town.Name, titleX(), titleY())
 
 	mp.AddScaleLabel("barrel", 24, MarketplaceGUIY*ControlPanelSY, IconS, IconS, 4, m.Storage.UsedVolumeCapacity(), false,
 		func(scaleStr string) {
@@ -71,7 +71,7 @@ func ArtifactsToMarketPanel(cp *ControlPanel, mp *gui.Panel, i int, a *artifacts
 			cp.GetHelperPanel(false).AddTextLabel(fmt.Sprintf("Quantity: %v, Price: %v gold coins", q, m.Prices[a]), 24+float64(IconW), ControlPanelSY*0.95+IconS+gui.FontSize*1.2)
 		}})
 	mp.AddTextLabel(strconv.Itoa(int(q)), float64(24+xI*w), MarketplaceGUIY*ControlPanelSY+float64(yI*rowH+IconH+4))
-	mp.AddPanel(gui.CreateNumberPanel(float64(24+xI*w), MarketplaceGUIY*ControlPanelSY+float64(yI*rowH+IconH+4), float64(IconW+8), gui.FontSize*1.5, 0, 1000, 10, "$%v", false,
+	mp.AddPanel(gui.CreateNumberPanel(float64(24+xI*w), MarketplaceGUIY*ControlPanelSY+float64(yI*rowH+IconH+4), float64(w), gui.FontSize*1.5, 0, 1000, 10, "$%v", false,
 		func() int { return int(m.Prices[a]) },
 		func(v int) {
 			if uint32(v) > m.Prices[a] {

@@ -123,43 +123,45 @@ func RefreshSubPanels(tc *TownhallController) {
 	tpw := (ControlPanelSX - 30) / 2
 	s := IconS / 2
 	h := float64(LargeIconD / 3)
-	tw := 15 + LargeIconD
+	// The numbers use the space between the icons
+	tw := 25 + LargeIconS
+	nw := tpw - LargeIconS - 3
 
 	tp.AddLabel(&gui.ImageLabel{Icon: "farm", X: 24, Y: top + h*2, SX: LargeIconS, SY: LargeIconS, Style: gui.ImageLabelStyleRegular, OnHoover: func() {
 		tc.cp.HelperMessage("Set annual tax rates and subsidies for farms", false)
 	}})
-	tp.AddPanel(gui.CreateNumberPaneFromVal(tw, top+h*2, tpw-tw, s, 0, 90, 10, "tax rate %v%%", true, &th.Household.Town.Transfers.Farm.Rate).P)
-	tp.AddPanel(gui.CreateNumberPaneFromVal(tw, top+h*3, tpw-tw, s, 0, 1000, 50, "subsidy %v", true, &th.Household.Town.Transfers.Farm.Threshold).P)
+	tp.AddPanel(gui.CreateNumberPaneFromVal(tw, top+h*2, nw, s, 0, 90, 10, "tax rate %v%%", true, &th.Household.Town.Transfers.Farm.Rate).P)
+	tp.AddPanel(gui.CreateNumberPaneFromVal(tw, top+h*3, nw, s, 0, 1000, 50, "subsidy %v", true, &th.Household.Town.Transfers.Farm.Threshold).P)
 
 	tp.AddLabel(&gui.ImageLabel{Icon: "workshop", X: 24, Y: top + h*5, SX: LargeIconS, SY: LargeIconS, Style: gui.ImageLabelStyleRegular, OnHoover: func() {
 		tc.cp.HelperMessage("Set annual tax rates and subsidies for workshops", false)
 	}})
-	tp.AddPanel(gui.CreateNumberPaneFromVal(tw, top+h*5, tpw-tw, s, 0, 90, 10, "tax rate %v%%", true, &th.Household.Town.Transfers.Workshop.Rate).P)
-	tp.AddPanel(gui.CreateNumberPaneFromVal(tw, top+h*6, tpw-tw, s, 0, 1000, 50, "subsidy %v", true, &th.Household.Town.Transfers.Workshop.Threshold).P)
+	tp.AddPanel(gui.CreateNumberPaneFromVal(tw, top+h*5, nw, s, 0, 90, 10, "tax rate %v%%", true, &th.Household.Town.Transfers.Workshop.Rate).P)
+	tp.AddPanel(gui.CreateNumberPaneFromVal(tw, top+h*6, nw, s, 0, 1000, 50, "subsidy %v", true, &th.Household.Town.Transfers.Workshop.Threshold).P)
 
 	tp.AddLabel(&gui.ImageLabel{Icon: "mine", X: 24 + tpw, Y: top + h*2, SX: LargeIconS, SY: LargeIconS, Style: gui.ImageLabelStyleRegular, OnHoover: func() {
 		tc.cp.HelperMessage("Set annual tax rates and subsidies for mines", false)
 	}})
-	tp.AddPanel(gui.CreateNumberPaneFromVal(tw+tpw, top+h*2, tpw-tw, s, 0, 90, 10, "tax rate %v%%", true, &th.Household.Town.Transfers.Mine.Rate).P)
-	tp.AddPanel(gui.CreateNumberPaneFromVal(tw+tpw, top+h*3, tpw-tw, s, 0, 1000, 50, "subsidy %v", true, &th.Household.Town.Transfers.Mine.Threshold).P)
+	tp.AddPanel(gui.CreateNumberPaneFromVal(tw+tpw, top+h*2, nw, s, 0, 90, 10, "tax rate %v%%", true, &th.Household.Town.Transfers.Mine.Rate).P)
+	tp.AddPanel(gui.CreateNumberPaneFromVal(tw+tpw, top+h*3, nw, s, 0, 1000, 50, "subsidy %v", true, &th.Household.Town.Transfers.Mine.Threshold).P)
 
 	tp.AddLabel(&gui.ImageLabel{Icon: "factory", X: 24 + tpw, Y: top + h*5, SX: LargeIconS, SY: LargeIconS, Style: gui.ImageLabelStyleRegular, OnHoover: func() {
 		tc.cp.HelperMessage("Set annual tax rates and subsidies for factories", false)
 	}})
-	tp.AddPanel(gui.CreateNumberPaneFromVal(tw+tpw, top+h*5, tpw-tw, s, 0, 90, 10, "tax rate %v%%", true, &th.Household.Town.Transfers.Factory.Rate).P)
-	tp.AddPanel(gui.CreateNumberPaneFromVal(tw+tpw, top+h*6, tpw-tw, s, 0, 1000, 50, "subsidy %v", true, &th.Household.Town.Transfers.Factory.Threshold).P)
+	tp.AddPanel(gui.CreateNumberPaneFromVal(tw+tpw, top+h*5, nw, s, 0, 90, 10, "tax rate %v%%", true, &th.Household.Town.Transfers.Factory.Rate).P)
+	tp.AddPanel(gui.CreateNumberPaneFromVal(tw+tpw, top+h*6, nw, s, 0, 1000, 50, "subsidy %v", true, &th.Household.Town.Transfers.Factory.Threshold).P)
 
 	tp.AddLabel(&gui.ImageLabel{Icon: "trader", X: 24, Y: top + h*8, SX: LargeIconS, SY: LargeIconS, Style: gui.ImageLabelStyleRegular, OnHoover: func() {
 		tc.cp.HelperMessage("Set annual tax rates and subsidies for traders", false)
 	}})
-	tp.AddPanel(gui.CreateNumberPaneFromVal(tw, top+h*8, tpw-tw, s, 0, 90, 10, "tax rate %v%%", true, &th.Household.Town.Transfers.Trader.Rate).P)
-	tp.AddPanel(gui.CreateNumberPaneFromVal(tw, top+h*9, tpw-tw, s, 0, 1000, 50, "subsidy %v", true, &th.Household.Town.Transfers.Trader.Threshold).P)
+	tp.AddPanel(gui.CreateNumberPaneFromVal(tw, top+h*8, nw, s, 0, 90, 10, "tax rate %v%%", true, &th.Household.Town.Transfers.Trader.Rate).P)
+	tp.AddPanel(gui.CreateNumberPaneFromVal(tw, top+h*9, nw, s, 0, 1000, 50, "subsidy %v", true, &th.Household.Town.Transfers.Trader.Threshold).P)
 
 	tp.AddLabel(&gui.ImageLabel{Icon: "tower", X: 24 + tpw, Y: top + h*8, SX: LargeIconS, SY: LargeIconS, Style: gui.ImageLabelStyleRegular, OnHoover: func() {
 		tc.cp.HelperMessage("Set annual subsidies for towers", false)
 	}})
-	tp.AddPanel(gui.CreateNumberPaneFromVal(tw+tpw, top+h*9, tpw-tw, s, 0, 1000, 50, "subsidy %v", true, &th.Household.Town.Transfers.Tower.Threshold).P)
-	//tp.AddPanel(gui.CreateNumberPaneFromVal(tw+tpw, top+h*9, tpw-tw, s, 0, 90, 10, "market %v%%", true, &th.Household.Town.Transfers.MarketFundingRate).P)
+	tp.AddPanel(gui.CreateNumberPaneFromVal(tw+tpw, top+h*9, nw, s, 0, 1000, 50, "subsidy %v", true, &th.Household.Town.Transfers.Tower.Threshold).P)
+	//tp.AddPanel(gui.CreateNumberPaneFromVal(tw+tpw, top+h*9, nw, s, 0, 90, 10, "market %v%%", true, &th.Household.Town.Transfers.MarketFundingRate).P)
 
 	tp.AddLargeTextLabel("Activities", 24, top+LargeIconD*4+s)
 	tp.AddImageLabel("infra/cobble_road", 24, top+LargeIconD*5, LargeIconS, LargeIconS, gui.ImageLabelStyleRegular)

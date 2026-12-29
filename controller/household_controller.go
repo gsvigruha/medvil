@@ -2,6 +2,7 @@ package controller
 
 import (
 	"github.com/tfriedel6/canvas"
+	"math"
 	"medvil/model/artifacts"
 	"medvil/model/building"
 	"medvil/model/economy"
@@ -9,6 +10,7 @@ import (
 	"medvil/model/vehicles"
 	"medvil/view/gui"
 	"strconv"
+	"unicode/utf8"
 )
 
 const IconRowMax = 9
@@ -85,15 +87,33 @@ func taskIconW(h *social.Household) (int, int) {
 	return w, n
 }
 
+// titleX is the left side of the title of a building, next to its money.
+func titleX() float64 {
+	return gui.FontSize * 8.5
+}
+
+// titleY is the bottom of the title, which has to be above the icons on small screens.
+func titleY() float64 {
+	return math.Min(LargeIconD*2+float64(IconH)+24, PersonGUIY*ControlPanelSY-1)
+}
+
 func HouseholdToControlPanel(cp *ControlPanel, p *gui.Panel, h *social.Household, name string) {
 	if h.Town.Townhall.Household == h && h.Town.Supplier != nil {
-		MoneyToControlPanel(cp, p, h.Town.Supplier.GetHome(), h, 100, 24, LargeIconD*2+float64(IconH)+24)
+		MoneyToControlPanel(cp, p, h.Town.Supplier.GetHome(), h, 100, 24, titleY())
 	} else {
-		MoneyToControlPanel(cp, p, h.Town.Townhall.Household, h, 100, 24, LargeIconD*2+float64(IconH)+24)
+		MoneyToControlPanel(cp, p, h.Town.Townhall.Household, h, 100, 24, titleY())
 	}
-	p.AddTextLabel(name+" / "+h.Town.Name, 200, LargeIconD*2+float64(IconH)+24)
-
 	piw := personIconW(h)
+	title := name + " / " + h.Town.Name
+	x := titleX()
+	if h.TargetNumPeople > 0 {
+		// The title starts after the arrow of the target number of people, if there is space
+		arrow := float64(24+int(h.TargetNumPeople-1)*piw) + IconS*0.75
+		space := ControlPanelSX - float64(utf8.RuneCountInString(title))*gui.FontSize*0.5
+		x = math.Max(x, math.Min(arrow, space))
+	}
+	p.AddTextLabel(title, x, titleY())
+
 	for i, person := range h.People {
 		PersonToPanel(cp, p, i, person, piw, PersonGUIY*ControlPanelSY)
 	}
@@ -155,31 +175,38 @@ func HouseholdToControlPanel(cp *ControlPanel, p *gui.Panel, h *social.Household
 	}
 }
 
+// personRowH is the height of the rows of people. They have to fit above the goods.
+func personRowH() float64 {
+	space := (ArtifactsGUIY-PersonGUIY)*ControlPanelSY - IconS/4.0 - gui.FontSize - IconS
+	return math.Min(float64(IconH), math.Floor(space/5))
+}
+
 func PersonToPanel(cp *ControlPanel, p *gui.Panel, i int, person *social.Person, w int, top float64) {
+	rowH := personRowH()
 	p.AddImageLabel("person", float64(24+i*w), top, IconS, IconS, gui.ImageLabelStyleRegular)
 	if person.Equipment.Weapon {
 		p.AddImageLabel("tasks/swordsmith", float64(24+i*w)+16, top+16, 24, 24, gui.ImageLabelStyleRegular)
 	} else if person.Equipment.Tool {
 		p.AddImageLabel("tasks/toolsmith", float64(24+i*w)+16, top+16, 24, 24, gui.ImageLabelStyleRegular)
 	}
-	p.AddScaleLabel("food", float64(24+i*w), top+float64(IconH), IconS, IconS, 4, float64(person.Food)/float64(social.MaxPersonState), false,
+	p.AddScaleLabel("food", float64(24+i*w), top+rowH, IconS, IconS, 4, float64(person.Food)/float64(social.MaxPersonState), false,
 		func(scaleStr string) {
 			cp.HelperMessage("Food level: "+scaleStr, false)
 		})
-	p.AddScaleLabel("drink", float64(24+i*w), top+float64(IconH*2), IconS, IconS, 4, float64(person.Water)/float64(social.MaxPersonState), false,
+	p.AddScaleLabel("drink", float64(24+i*w), top+rowH*2, IconS, IconS, 4, float64(person.Water)/float64(social.MaxPersonState), false,
 		func(scaleStr string) {
 			cp.HelperMessage("Drink level: "+scaleStr, false)
 		})
-	p.AddScaleLabel("health", float64(24+i*w), top+float64(IconH*3), IconS, IconS, 4, float64(person.Health)/float64(social.MaxPersonState), false,
+	p.AddScaleLabel("health", float64(24+i*w), top+rowH*3, IconS, IconS, 4, float64(person.Health)/float64(social.MaxPersonState), false,
 		func(scaleStr string) {
 			cp.HelperMessage("Health: "+scaleStr, false)
 		})
-	p.AddScaleLabel("happiness", float64(24+i*w), top+float64(IconH*4), IconS, IconS, 4, float64(person.Happiness)/float64(social.MaxPersonState), false,
+	p.AddScaleLabel("happiness", float64(24+i*w), top+rowH*4, IconS, IconS, 4, float64(person.Happiness)/float64(social.MaxPersonState), false,
 		func(scaleStr string) {
 			cp.HelperMessage("Happiness level: "+scaleStr, false)
 		})
 	if person.Task != nil {
-		TaskToControlPanel(cp, p, i, top+float64(IconH*5), person.Task, w)
+		TaskToControlPanel(cp, p, i, top+rowH*5, person.Task, w)
 	}
 }
 

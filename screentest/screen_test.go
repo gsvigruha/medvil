@@ -37,6 +37,7 @@ func TestScreen(t *testing.T) {
 		{"SaveQuitLoad", testSaveQuitLoad},
 		{"LoadLatestWithKey", testLoadLatest},
 		{"ExampleVillage", testExampleVillage},
+		{"ScreenSizes", testScreenSizes},
 		{"Resize", testResize},
 		{"QuitMedville", testQuit},
 	}
