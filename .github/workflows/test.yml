@@ -56,3 +56,36 @@ jobs:
 
       - name: Stress tests
         run: go test -v -run '^TestStress' -timeout 10m ./maps ./controller
+
+  screen:
+    name: Screen tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.19"
+
+      - name: Install OpenGL, X11 headers and a virtual display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgl1-mesa-dev libgl1-mesa-dri xorg-dev xvfb xauth
+
+      # Plays the real game using software rendering
+      - name: Screen tests
+        env:
+          MEDVIL_SCREEN_TESTS: "1"
+          MEDVIL_SCREENSHOT_DIR: ${{ github.workspace }}/screenshots
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: xvfb-run -a -s "-screen 0 1920x1200x24" go test -v -count=1 -timeout 10m ./screentest
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: screenshots
+          if-no-files-found: ignore
+          retention-days: 14
