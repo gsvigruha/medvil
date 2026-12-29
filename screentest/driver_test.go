@@ -10,7 +10,7 @@ import (
 	"github.com/go-gl/gl/v3.2-core/gl"
 	"github.com/go-gl/glfw/v3.3/glfw"
 	"image"
-	"image/png"
+	"image/jpeg"
 	"io/ioutil"
 	"math/rand"
 	"medvil/app"
@@ -283,12 +283,12 @@ func screenshot(t *testing.T, name string) *image.RGBA {
 	})
 	if screenshotDir != "" {
 		screenshotCnt++
-		f, err := os.Create(filepath.Join(screenshotDir, fmt.Sprintf("%02d_%s.png", screenshotCnt, name)))
+		f, err := os.Create(filepath.Join(screenshotDir, fmt.Sprintf("%02d_%s.jpg", screenshotCnt, name)))
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer f.Close()
-		if err := png.Encode(f, img); err != nil {
+		if err := jpeg.Encode(f, img, &jpeg.Options{Quality: 85}); err != nil {
 			t.Fatal(err)
 		}
 	}

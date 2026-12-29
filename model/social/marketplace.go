@@ -63,6 +63,9 @@ type SupplyAndDemand struct {
 	Demand uint32
 }
 
+// MaxPrice is the highest price of any product.
+const MaxPrice = 999
+
 var GoldCoin = artifacts.GetArtifact("gold_coin")
 
 func (mp *Marketplace) pendingSupplyAndDemand() map[*artifacts.Artifact]*SupplyAndDemand {
@@ -89,8 +92,17 @@ func (mp *Marketplace) IncPrice(a *artifacts.Artifact) {
 		delta = 1.0
 	}
 	mp.Prices[a] += uint32(delta)
-	if mp.Prices[a] > 999 {
-		mp.Prices[a] = 999
+	if mp.Prices[a] > MaxPrice {
+		mp.Prices[a] = MaxPrice
+	}
+}
+
+// LimitPrices is needed for games that were saved before prices had a maximum.
+func (mp *Marketplace) LimitPrices() {
+	for a, price := range mp.Prices {
+		if price > MaxPrice {
+			mp.Prices[a] = MaxPrice
+		}
 	}
 }
 

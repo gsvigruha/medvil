@@ -35,6 +35,13 @@ func Deserialize(file string) (result *model.Map, err error) {
 	if err := validateMap(m); err != nil {
 		return nil, fmt.Errorf("cannot load %s: %w", file, err)
 	}
+	for _, country := range m.Countries {
+		for _, town := range country.Towns {
+			if town.Marketplace != nil {
+				town.Marketplace.LimitPrices()
+			}
+		}
+	}
 	/*
 		dist := make(map[string]int)
 		for _, o := range objects {

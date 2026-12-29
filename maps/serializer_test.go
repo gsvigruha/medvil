@@ -6,6 +6,7 @@ import (
 	"medvil/model/artifacts"
 	"medvil/model/building"
 	"medvil/model/economy"
+	"medvil/model/social"
 	"medvil/model/terrain"
 	"medvil/model/vehicles"
 	"os"
@@ -189,6 +190,17 @@ func TestLoadTruncatedFile(t *testing.T) {
 		if _, err := Deserialize(file); err == nil {
 			t.Errorf("expected an error when truncated to %d bytes", l)
 		}
+	}
+}
+
+func TestLoadLimitsPrices(t *testing.T) {
+	m := smallMap()
+	wool, log := artifacts.GetArtifact("wool"), artifacts.GetArtifact("log")
+	prices := playerTown(m).Marketplace.Prices
+	prices[wool], prices[log] = 1421, 15
+	prices = playerTown(roundTrip(t, m)).Marketplace.Prices
+	if prices[wool] != social.MaxPrice || prices[log] != 15 {
+		t.Errorf("wrong prices: %d, %d", prices[wool], prices[log])
 	}
 }
 
